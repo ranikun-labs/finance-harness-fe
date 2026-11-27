@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SyntheticJournalAiReview } from './SyntheticJournalAiReview';
 
@@ -16,6 +16,34 @@ afterEach(() => {
 });
 
 describe('synthetic journal review', () => {
+  it('does not replace a newer result when an aborted earlier selection returns last', async () => {
+    let resolveOld: (value: Response) => void = () => {};
+    const oldResponse = new Promise<Response>((resolve) => {
+      resolveOld = resolve;
+    });
+    const fetcher = vi
+      .fn()
+      .mockReturnValueOnce(oldResponse)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ...review, evidenceNote: '새 결과' }),
+      });
+    vi.stubGlobal('fetch', fetcher);
+    const view = render(<SyntheticJournalAiReview journalId="journal-a" revision={4} />);
+    fireEvent.click(screen.getByRole('button', { name: 'AI 복기 시작' }));
+    const oldSignal = fetcher.mock.calls[0][1].signal as AbortSignal;
+    view.rerender(<SyntheticJournalAiReview journalId="journal-b" revision={4} />);
+    expect(oldSignal.aborted).toBe(true);
+    view.rerender(<SyntheticJournalAiReview journalId="journal-a" revision={4} />);
+    fireEvent.click(screen.getByRole('button', { name: 'AI 복기 시작' }));
+    await screen.findByText('새 결과');
+    await act(async () => {
+      resolveOld({ ok: true, json: async () => review } as Response);
+      await oldResponse;
+    });
+    expect(screen.getByText('새 결과')).toBeInTheDocument();
+    expect(screen.queryByText('출처 revision 4')).not.toBeInTheDocument();
+  });
   it('discards a response arriving after the selected revision changes', async () => {
     let resolveResponse: (value: Response) => void = () => {};
     const pending = new Promise<Response>((resolve) => {

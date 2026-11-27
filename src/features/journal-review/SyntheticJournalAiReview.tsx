@@ -33,6 +33,16 @@ export function SyntheticJournalAiReview({
   journalId: string;
   revision: number;
 }) {
+  return (
+    <SelectedJournalReview
+      key={JSON.stringify([journalId, revision])}
+      journalId={journalId}
+      revision={revision}
+    />
+  );
+}
+
+function SelectedJournalReview({ journalId, revision }: { journalId: string; revision: number }) {
   const identity = JSON.stringify([journalId, revision]);
   const [view, setView] = useState<{
     identity: string;
