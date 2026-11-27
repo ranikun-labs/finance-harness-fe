@@ -22,5 +22,15 @@ try{
  await page.getByLabel('로컬 합성 사용자').selectOption('fixture-c');await page.waitForTimeout(200);assert.equal(await page.getByRole('button',{name:'저장된 대화'}).count(),0);
  await page.getByRole('button',{name:'합성 사용자 로그아웃'}).click();await page.getByText('합성 사용자를 선택하세요.').waitFor();await page.reload();await page.getByText('합성 사용자를 선택하세요.').waitFor();assert.equal(await page.getByRole('button',{name:'저장된 대화'}).count(),0);
  await page.getByLabel('로컬 합성 사용자').selectOption('fixture-a');await stop(server);server=null;await startServer(port);await page.reload();await page.getByRole('button',{name:'저장된 대화'}).click();await page.getByText('나: 금리와 채권의 관계는?').waitFor();await page.getByRole('button',{name:'삭제'}).click();await page.getByText('대화를 삭제했습니다.').waitFor();assert.equal(await page.getByRole('button',{name:'저장된 대화'}).count(),0);
+ // Hold a successful message response after the backend commits it, then switch identity.
+ // The old run must not dispatch completion or display its result under the new actor.
+ await page.getByLabel('이 대화를 저장할게요').check();await page.getByRole('button',{name:'새 대화'}).click();await page.getByText('저장할 대화를 만들었습니다.').waitFor();
+ let release;const paused=new Promise(r=>{release=r;});let observed;const captured=new Promise(r=>{observed=r;});let completions=0;
+ await page.route('**/synthetic-conversations/*/complete', async route=>{completions++;await route.continue();});
+ await page.route('**/synthetic-conversations/*/messages', async route=>{const response=await route.fetch();observed();await paused;try{await route.fulfill({response});}catch{}});
+ await page.getByLabel('질문').fill('지연된 합성 질문');await page.getByRole('button',{name:'보내기'}).click();await captured;
+ await page.getByLabel('로컬 합성 사용자').selectOption('fixture-b');await page.getByRole('heading',{name:'대화 합성 실험'}).waitFor();release();await page.waitForTimeout(500);
+ assert.equal(completions,0);assert.equal(await page.getByText('나: 지연된 합성 질문').count(),0);assert.equal(await page.getByRole('button',{name:'저장된 대화'}).count(),0);
+ console.log('Identity switch after admitted mutation: stale completion not dispatched and content not exposed PASS');
  console.log('Finance app route/React/Vite proxy → local PostgreSQL: temporary, opt-in, identity switch/logout isolation, restart/resume, delete PASS');
 }finally{if(browser)await browser.close();if(vite)await stop(vite);if(server)await stop(server);try{docker('rm','-f',name);}catch{}}
