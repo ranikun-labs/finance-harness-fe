@@ -1,0 +1,7 @@
+# Local synthetic conversation fixture
+
+This separate React/Vite development entry uses synthetic identities and the isolated PostgreSQL prototype at `/workspace/work/finance-conversation-synthetic` commit `9acb5b1e5cc509b3f6f6637cf9e77f8f795d74e9`. It is not integrated into the existing product router or navigation, uses a fixed synthetic response, and is not an authorized production UI/API. Vite enables the same-origin `/synthetic-conversations` proxy only in serve mode with `VITE_SYNTHETIC_CONVERSATION=true` and an HTTP `127.0.0.1` `CONVERSATION_FIXTURE_TARGET`. The proxy supplies a fixed fixture actor, not real authentication. The backend enforces its own fixture scope and only accepts a local disposable database. Use only synthetic data.
+
+From the FE repository, `node integration-fixtures/conversation/verify.mjs` starts a disposable local PostgreSQL container, backend and loopback Vite development server, executes Chromium temporary/opt-in/save/restart/resume/delete, and removes the container. It requires the referenced backend candidate with `npm ci` in `local-conversation`, Docker image `postgres:16-alpine`, installed FE dependencies and `/usr/bin/chromium`. It binds Vite port 5179. All content, identities and model output are synthetic.
+
+Production application bundle has no entry for this HTML and the proxy is not configured in build or preview. This does not establish product routing, actual authorization, release privacy/retention, provider validation, crash recovery or production readiness.

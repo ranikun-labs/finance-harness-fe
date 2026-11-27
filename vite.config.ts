@@ -27,35 +27,30 @@ export default defineConfig(({ mode, command }) => {
     )
       throw new Error('Local analysis requires an HTTP loopback proxy target');
   }
+  const fixtureEnabled = command === 'serve' && process.env.NODE_ENV !== 'production' && env.VITE_SYNTHETIC_CONVERSATION === 'true';
+  const fixtureTarget = process.env.CONVERSATION_FIXTURE_TARGET?.trim();
+  if (fixtureEnabled) {
+    let url: URL;
+    try { url = new URL(fixtureTarget ?? ''); } catch { throw new Error('Conversation fixture requires a loopback target'); }
+    if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || url.username || url.password || url.pathname !== '/')
+      throw new Error('Conversation fixture requires an HTTP 127.0.0.1 target');
+  }
   return {
     plugins: [react(), tailwindcss()],
     // Development-only LAN seam. The browser and application code keep the same-origin
     // `/finance/**` contract; the backend origin is supplied by the local environment once the
     // Mac mini target is known. No host or port is invented in the repository.
-    ...(financeApiProxyTarget
-      ? {
-          server: {
-            proxy: {
-              '/finance': {
-                target: financeApiProxyTarget,
-                changeOrigin: false,
-                secure: false,
-              },
-            },
-          },
-          // Used only by the local Playwright harness, which starts a test API beside preview.
-          // Normal preview runs remain same-origin and do not invent a backend target.
-          preview: {
-            proxy: {
-              '/finance': {
-                target: financeApiProxyTarget,
-                changeOrigin: false,
-                secure: false,
-              },
-            },
-          },
-        }
-      : {}),
+    ...((financeApiProxyTarget || fixtureEnabled) ? {
+      server: { proxy: {
+        ...(financeApiProxyTarget ? { '/finance': { target: financeApiProxyTarget, changeOrigin: false, secure: false } } : {}),
+        ...(fixtureEnabled ? { '/synthetic-conversations': {
+          target: fixtureTarget!, changeOrigin: false,
+          rewrite: (value: string) => value.replace(/^\/synthetic-conversations/, '/conversations'),
+          configure: (proxy) => { proxy.on('proxyReq', (request) => request.setHeader('x-fixture-actor', 'fixture-a')); },
+        } } : {}),
+      } },
+      ...(financeApiProxyTarget ? { preview: { proxy: { '/finance': { target: financeApiProxyTarget, changeOrigin: false, secure: false } } } } : {}),
+    } : {}),
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),
