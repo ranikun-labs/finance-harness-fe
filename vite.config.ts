@@ -46,7 +46,6 @@ export default defineConfig(({ mode, command }) => {
         ...(fixtureEnabled ? { '/synthetic-conversations': {
           target: fixtureTarget!, changeOrigin: false,
           rewrite: (value: string) => value.replace(/^\/synthetic-conversations/, '/conversations'),
-          configure: (proxy) => { proxy.on('proxyReq', (request) => request.setHeader('x-fixture-actor', 'fixture-a')); },
         } } : {}),
       } },
       ...(financeApiProxyTarget ? { preview: { proxy: { '/finance': { target: financeApiProxyTarget, changeOrigin: false, secure: false } } } } : {}),
