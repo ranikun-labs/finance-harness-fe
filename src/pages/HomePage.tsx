@@ -77,6 +77,9 @@ export function HomePage() {
         </p>
       </header>
 
+      {import.meta.env.DEV && import.meta.env.VITE_SYNTHETIC_CONVERSATION === 'true' && (
+        <Link to={APP_ROUTE_PATHS.syntheticConversation}>로컬 합성 대화 열기</Link>
+      )}
       <Card className="border-border bg-card min-w-0 rounded-2xl p-5 shadow-sm sm:p-7">
         <form className="flex min-w-0 flex-col gap-4" onSubmit={handleSubmit} noValidate>
           <p className="text-muted-foreground text-sm leading-5 break-keep">

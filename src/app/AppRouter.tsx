@@ -44,6 +44,9 @@ const LOCALE_BASE = PUBLIC_ROUTE_PATHS.localeHome;
 const LazyTabLayout = lazy(() =>
   import('@/components/layout/TabLayout').then(({ TabLayout }) => ({ default: TabLayout })),
 );
+const SyntheticConversationPage = import.meta.env.DEV && import.meta.env.VITE_SYNTHETIC_CONVERSATION === 'true'
+  ? lazy(() => import('@/features/synthetic-conversation/SyntheticConversationPage').then(({ SyntheticConversationPage }) => ({ default: SyntheticConversationPage })))
+  : null;
 const LazyAskPage = lazy(() =>
   import('@/pages/AskPage').then(({ AskPage }) => ({ default: AskPage })),
 );
@@ -288,6 +291,9 @@ export function AppRouter({
             {/* Adaptive primary navigation 셸 = Review/Journal primary surfaces */}
             <Route element={<LazyTabLayout journalReadPort={activeJournalReadPort} />}>
               <Route index element={<LazyHomePage />} />
+              {SyntheticConversationPage && (
+                <Route path={toRelativeUnder(APP_BASE, APP_ROUTE_PATHS.syntheticConversation)} element={<SyntheticConversationPage />} />
+              )}
               <Route
                 path={toRelativeUnder(APP_BASE, APP_ROUTE_PATHS.ask)}
                 element={<LazyAskPage />}

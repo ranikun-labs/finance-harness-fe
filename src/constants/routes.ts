@@ -41,6 +41,7 @@ export const APP_ROUTE_PATHS = {
   appHome: APP_BASE,
   onboarding: `${APP_BASE}/onboarding`,
   ask: `${APP_BASE}/ask`,
+  syntheticConversation: `${APP_BASE}/synthetic-conversation`,
   journalList: `${APP_BASE}/journal`,
   journalNew: `${APP_BASE}/journal/new`,
   journalDetail: `${APP_BASE}/journal/:id`,
