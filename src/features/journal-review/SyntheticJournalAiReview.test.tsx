@@ -1,0 +1,49 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SyntheticJournalAiReview } from './SyntheticJournalAiReview';
+
+const review = {
+  summary: '기록된 사실',
+  observations: ['사용자 판단'],
+  assumptions: ['가정 없음'],
+  nextChecks: ['질문'],
+  evidenceNote: '출처 revision 4',
+};
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
+
+describe('synthetic journal review', () => {
+  it('discards a response arriving after the selected revision changes', async () => {
+    let resolveResponse: (value: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => {
+      resolveResponse = resolve;
+    });
+    const fetcher = vi.fn().mockReturnValue(pending);
+    vi.stubGlobal('fetch', fetcher);
+    sessionStorage.setItem('syntheticJournalReviewToken', 'synthetic');
+    const view = render(<SyntheticJournalAiReview journalId="journal-a" revision={4} />);
+    fireEvent.click(screen.getByRole('button', { name: 'AI 복기 시작' }));
+    expect(fetcher).toHaveBeenCalledOnce();
+    view.rerender(<SyntheticJournalAiReview journalId="journal-a" revision={5} />);
+    resolveResponse({ ok: true, json: async () => review } as Response);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'AI 복기 시작' })).toBeEnabled());
+    expect(screen.queryByText('출처 revision 4')).not.toBeInTheDocument();
+  });
+
+  it('fails closed for malformed response and clears a prior result', async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => review })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ ...review, assumptions: [] }) });
+    vi.stubGlobal('fetch', fetcher);
+    render(<SyntheticJournalAiReview journalId="journal-a" revision={4} />);
+    fireEvent.click(screen.getByRole('button', { name: 'AI 복기 시작' }));
+    await screen.findByText('출처 revision 4');
+    fireEvent.click(screen.getByRole('button', { name: 'AI 복기 시작' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('복기를 불러오지 못했습니다');
+    expect(screen.queryByText('출처 revision 4')).not.toBeInTheDocument();
+  });
+});

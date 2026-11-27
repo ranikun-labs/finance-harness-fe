@@ -11,7 +11,7 @@ export default defineConfig(({ mode, command }) => {
   if (
     command === 'serve' &&
     process.env.NODE_ENV !== 'production' &&
-    env.VITE_LOCAL_GENERAL_ANALYSIS === 'true'
+    (env.VITE_LOCAL_GENERAL_ANALYSIS === 'true' || env.VITE_SYNTHETIC_JOURNAL_REVIEW === 'true')
   ) {
     let target: URL;
     try {
