@@ -16,6 +16,35 @@ afterEach(() => {
 });
 
 describe('synthetic journal review', () => {
+  it('discards an old response body that finishes parsing after a new revision completes', async () => {
+    let resolveOldBody: (value: typeof review) => void = () => {};
+    const oldBody = new Promise<typeof review>((resolve) => {
+      resolveOldBody = resolve;
+    });
+    const parseOldBody = vi.fn(() => oldBody);
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: parseOldBody })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ...review, evidenceNote: '최신 revision 5' }),
+      });
+    vi.stubGlobal('fetch', fetcher);
+    const view = render(<SyntheticJournalAiReview journalId="journal-a" revision={4} />);
+    fireEvent.click(screen.getByRole('button', { name: 'AI 복기 시작' }));
+    await waitFor(() => expect(parseOldBody).toHaveBeenCalledOnce());
+    const oldSignal = fetcher.mock.calls[0][1].signal as AbortSignal;
+    view.rerender(<SyntheticJournalAiReview journalId="journal-a" revision={5} />);
+    expect(oldSignal.aborted).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'AI 복기 시작' }));
+    await screen.findByText('최신 revision 5');
+    await act(async () => {
+      resolveOldBody(review);
+      await oldBody;
+    });
+    expect(screen.getByText('최신 revision 5')).toBeInTheDocument();
+    expect(screen.queryByText('출처 revision 4')).not.toBeInTheDocument();
+  });
   it('does not replace a newer result when an aborted earlier selection returns last', async () => {
     let resolveOld: (value: Response) => void = () => {};
     const oldResponse = new Promise<Response>((resolve) => {
