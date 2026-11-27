@@ -4,8 +4,16 @@ import { chromium } from '@playwright/test';
 
 const token = process.env.SYNTHETIC_UI_TOKEN;
 const backend = process.env.SYNTHETIC_UI_BACKEND;
-const journalId = '43000000-0000-4000-8000-000000000001';
-if (!token || !/^http:\/\/127\.0\.0\.1:\d+$/.test(backend ?? ''))
+const journalId = process.env.SYNTHETIC_UI_JOURNAL_ID;
+const revision = Number(process.env.SYNTHETIC_UI_REVISION);
+const foreignToken = process.env.SYNTHETIC_UI_FOREIGN_TOKEN;
+if (
+  !token ||
+  !foreignToken ||
+  !journalId ||
+  !Number.isInteger(revision) ||
+  !/^http:\/\/127\.0\.0\.1:\d+$/.test(backend ?? '')
+)
   throw new Error('synthetic fixture configuration missing');
 const temporary = createServer();
 await new Promise((resolve) => temporary.listen(0, '127.0.0.1', resolve));
@@ -43,61 +51,63 @@ try {
     executablePath: '/usr/bin/chromium',
     args: ['--no-sandbox'],
   });
-  const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
-  await page.route(`**/finance/journals/${journalId}`, async (route) => {
-    if (route.request().method() !== 'GET') return route.continue();
-    await route.fulfill({
-      status: 200,
-      json: {
-        journalId,
-        type: 'investment',
-        occurredAt: '2026-11-04T10:30:00.000',
-        timeZone: 'UTC',
-        createdAt: '2026-11-04T10:31:00Z',
-        updatedAt: '2026-11-04T10:31:00Z',
-        revision: 4,
-        assetName: 'A기업',
-        action: 'buy',
-        reasoning: 'Synthetic note',
-        emotion: '불안',
-      },
+  const page = await browser.newPage({ locale: 'ko-KR', viewport: { width: 1000, height: 800 } });
+  await page.goto(origin, { waitUntil: 'networkidle' });
+  const denied = await page.evaluate(async (id) => {
+    const response = await fetch(`/finance/journals/${id}/synthetic-ai-review`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer invalid', 'X-Synthetic-Journal-Revision': '0' },
     });
-  });
-  await page.goto(`${origin}/app/journal/${journalId}`, { waitUntil: 'networkidle' });
-  await page.getByRole('heading', { name: 'AI 복기' }).waitFor();
-  await page.getByRole('button', { name: 'AI 복기 시작' }).click();
-  await page
-    .getByRole('alert')
-    .getByText('복기를 불러오지 못했습니다. 다시 시도해 주세요.')
-    .waitFor();
+    return response.status;
+  }, journalId);
+  if (denied !== 401) throw new Error('unauthenticated request was not rejected');
   await page.evaluate(
     (value) => sessionStorage.setItem('syntheticJournalReviewToken', value),
     token,
   );
+  await page.goto(`${origin}/app/journal/${journalId}`, { waitUntil: 'networkidle' });
+  await page.getByRole('heading', { name: 'AI 복기' }).waitFor();
   await page.getByRole('button', { name: 'AI 복기 시작' }).click();
   await page.getByRole('heading', { name: '기록된 사실' }).waitFor();
   await page.getByRole('heading', { name: '사용자 판단' }).waitFor();
   await page.getByRole('heading', { name: '확인되지 않은 가정' }).waitFor();
   await page.getByRole('heading', { name: '누락 근거와 복기 질문' }).waitFor();
   await page.getByRole('heading', { name: '출처' }).waitFor();
-  if (!(await page.locator('body').innerText()).includes('revision 4'))
+  if (!(await page.locator('body').innerText()).includes(`revision ${revision}`))
     throw new Error('source revision missing');
   if (!(await page.locator('body').innerText()).includes('A기업'))
     throw new Error('source journal missing');
   const staleStatus = await page.evaluate(
-    async ({ id, token: credential }) => {
+    async ({ id, token: credential, staleRevision }) => {
       const response = await fetch(`/finance/journals/${id}/synthetic-ai-review`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${credential}`, 'X-Synthetic-Journal-Revision': '3' },
+        headers: {
+          Authorization: `Bearer ${credential}`,
+          'X-Synthetic-Journal-Revision': String(staleRevision),
+        },
       });
       return response.status;
     },
-    { id: journalId, token },
+    { id: journalId, token, staleRevision: revision + 1 },
   );
   if (staleStatus !== 409) throw new Error('stale revision was not rejected');
+  const foreignStatus = await page.evaluate(
+    async ({ id, token: credential, currentRevision }) => {
+      const response = await fetch(`/finance/journals/${id}/synthetic-ai-review`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${credential}`,
+          'X-Synthetic-Journal-Revision': String(currentRevision),
+        },
+      });
+      return response.status;
+    },
+    { id: journalId, token: foreignToken, currentRevision: revision },
+  );
+  if (foreignStatus !== 404) throw new Error('foreign journal was not rejected');
   await page.screenshot({ path: process.env.SYNTHETIC_UI_SCREENSHOT, fullPage: true });
   console.log(
-    'synthetic browser: unauthorized alert PASS; Korean result and source PASS; stale revision 409 PASS',
+    'synthetic browser: unauthorized 401 PASS; real detail GET PASS; Korean result and source PASS; foreign 404 PASS; stale revision 409 PASS',
   );
 } finally {
   await browser?.close();

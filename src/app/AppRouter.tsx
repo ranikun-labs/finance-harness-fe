@@ -200,7 +200,20 @@ export function AppRouter({
     () =>
       referenceAuthEnabled
         ? createProductionJournalReadPort({ fetchImpl: financeAuth.fetch })
-        : journalReadPort,
+        : import.meta.env.DEV && import.meta.env.VITE_SYNTHETIC_JOURNAL_REVIEW === 'true'
+          ? createProductionJournalReadPort({
+              fetchImpl: (input, init) => {
+                if (typeof input !== 'string' || !input.startsWith('/finance/journals'))
+                  throw new Error('invalid synthetic route');
+                const headers = new Headers(init?.headers);
+                headers.set(
+                  'Authorization',
+                  `Bearer ${sessionStorage.getItem('syntheticJournalReviewToken') ?? ''}`,
+                );
+                return fetch(input, { ...init, headers, cache: 'no-store' });
+              },
+            })
+          : journalReadPort,
     [financeAuth, journalReadPort, referenceAuthEnabled],
   );
   const activeJournalCreatePort = useMemo(
