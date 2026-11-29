@@ -1,4 +1,5 @@
 import { JournalEditFetchContext } from '@/features/journal-edit/JournalEditContext';
+import { isSyntheticJournalRoute } from '@/features/journal-review/syntheticJournalRoute';
 import { lazy, Suspense, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 
@@ -223,7 +224,7 @@ export function AppRouter({
         : import.meta.env.DEV && import.meta.env.VITE_SYNTHETIC_JOURNAL_REVIEW === 'true'
           ? createProductionJournalReadPort({
               fetchImpl: (input, init) => {
-                if (typeof input !== 'string' || !input.startsWith('/finance/journals'))
+                if (!isSyntheticJournalRoute(input))
                   throw new Error('invalid synthetic route');
                 const headers = new Headers(init?.headers);
                 headers.set(
