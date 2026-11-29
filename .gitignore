@@ -37,3 +37,6 @@ test-results/
 # capacitor native platforms (not generated yet; ignored once added until intentionally tracked)
 ios/
 android/
+
+# Generated DEV Worker configuration (contains protected binding ID)
+.wrangler.dev.generated-*.toml
