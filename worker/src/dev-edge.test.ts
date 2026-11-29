@@ -11,8 +11,8 @@ import {
 } from './dev-edge';
 
 const PUBLIC = 'https://finance-dev.example.workers.dev';
-const GATEWAY = 'https://gateway.example.test';
-const env: DevEdgeEnv = { GATEWAY_ORIGIN: GATEWAY, PUBLIC_ORIGIN: PUBLIC, DEV_GATEWAY: { fetch: vi.fn() } };
+const GATEWAY = 'http://dev-gateway.internal:8080';
+const env: DevEdgeEnv = { PUBLIC_ORIGIN: PUBLIC, DEV_GATEWAY: { fetch: vi.fn() } };
 function handleDevEdgeRequest(request: Request, env: DevEdgeEnv, upstream?: (url: string, init: RequestInit) => Promise<Response>) {
   return handleEdge(request, upstream ? { ...env, DEV_GATEWAY: { fetch: upstream } } : env);
 }
@@ -567,17 +567,8 @@ describe('DEV same-origin edge body cap', () => {
 
 describe('DEV same-origin edge configuration', () => {
   it.each([
-    ['missing GATEWAY_ORIGIN', { PUBLIC_ORIGIN: PUBLIC }],
-    ['missing PUBLIC_ORIGIN', { GATEWAY_ORIGIN: GATEWAY }],
-    ['gateway with a path', { GATEWAY_ORIGIN: `${GATEWAY}/prefix`, PUBLIC_ORIGIN: PUBLIC }],
-    [
-      'plain HTTP gateway',
-      { GATEWAY_ORIGIN: 'http://gateway.example.test', PUBLIC_ORIGIN: PUBLIC },
-    ],
-    [
-      'public origin with credentials',
-      { GATEWAY_ORIGIN: GATEWAY, PUBLIC_ORIGIN: 'https://u:p@x.test' },
-    ],
+    ['missing PUBLIC_ORIGIN', { ...env, PUBLIC_ORIGIN: undefined }],
+    ['public origin with credentials', { ...env, PUBLIC_ORIGIN: 'https://u:p@x.test' }],
     ['invalid timeout', { ...env, UPSTREAM_TIMEOUT_MS: '0' }],
   ])('fails closed with JSON 500 on %s, without calling the Gateway', async (_label, partial) => {
     const upstream = vi.fn();

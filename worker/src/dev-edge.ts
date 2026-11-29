@@ -4,8 +4,6 @@
 // Nothing here logs request or response content: tokens and passwords never leave memory.
 
 export interface DevEdgeEnv {
-  /** Exact HTTPS origin of the shared Gateway, no path (set per environment). */
-  GATEWAY_ORIGIN?: string;
   /** Exact origin the browser sees for this Worker. Validated at startup; not forwarded upstream. */
   PUBLIC_ORIGIN?: string;
   /** Upstream timeout in milliseconds: a whole number from 1 to 60000. Unset means 10000. */
@@ -15,6 +13,8 @@ export interface DevEdgeEnv {
 }
 
 
+// The VPC Service selects the actual destination; this logical URL selects HTTP.
+const GATEWAY_URL = 'http://dev-gateway.internal:8080';
 const FINANCE_NAMESPACE = '/api/finance';
 const JOURNALS_PATH = '/api/finance/journals';
 const DELETED_PATH = '/api/finance/journals/deleted';
@@ -267,10 +267,8 @@ export async function handleDevEdgeRequest(
     return jsonResponse(404, messageForStatus(404));
   }
 
-  let gatewayOrigin: string;
   let timeoutMs: number;
   try {
-    gatewayOrigin = parseExactOrigin(env.GATEWAY_ORIGIN, 'GATEWAY_ORIGIN');
     // Validated so a missing or malformed public origin fails closed like the other settings.
     const publicOrigin = parseExactOrigin(env.PUBLIC_ORIGIN, 'PUBLIC_ORIGIN');
     const publicUrl = new URL(publicOrigin);
@@ -317,7 +315,7 @@ export async function handleDevEdgeRequest(
 
   let upstream: Response;
   try {
-    upstream = await env.DEV_GATEWAY!.fetch(`${gatewayOrigin}${url.pathname}${url.search}`, {
+    upstream = await env.DEV_GATEWAY!.fetch(`${GATEWAY_URL}${url.pathname}${url.search}`, {
       method: request.method,
       headers,
       redirect: 'manual',
