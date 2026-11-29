@@ -33,7 +33,7 @@ try {
     const childEnv = { ...process.env };
     delete childEnv.DEV_GATEWAY_SERVICE_ID;
     const result = await new Promise((resolve, reject) => {
-      child = spawn('npx', ['wrangler', 'deploy', '--config', generatedName], {
+      child = spawn('npx', ['--yes', 'wrangler@4.169.0', 'deploy', '--config', generatedName], {
         cwd: root, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'],
       });
       const chunks = [];

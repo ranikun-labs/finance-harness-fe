@@ -13,7 +13,7 @@ Cloudflare references: [VPC Services](https://developers.cloudflare.com/workers-
 ## Cloudflare Builds inputs
 
 - Worker: `finance-harness-fe-dev`; exact browser origin: `https://finance-harness-fe-dev.ranikunlabs.workers.dev`. Configure `PUBLIC_ORIGIN` to that exact origin.
-- Build command: `pnpm build:dev-acceptance`. Deploy command: `node scripts/deploy-dev-worker.mjs`. The latter requires `DEV_GATEWAY_SERVICE_ID` as a protected Builds variable and a Wrangler installation available to `npx`. No secret or ID belongs in repository configuration.
+- Build command: `pnpm build:dev-acceptance`. Deploy command: `node scripts/deploy-dev-worker.mjs`. The latter requires `DEV_GATEWAY_SERVICE_ID` as a protected Builds variable and `npx` access to pinned `wrangler@4.169.0` (Node 22.12.0 or newer; this repository requires Node 22.22.0 or newer and below 23). No secret or ID belongs in repository configuration.
 - The generated config is mode 0600, ignored by Git, and deleted after success, failure, or handled termination. Forced process termination can leave a file; remove `.wrangler.dev.generated-*.toml` before reusing a runner. The wrapper redacts the ID from captured Wrangler output.
 - Local generation-only validation: `DEV_GATEWAY_SERVICE_ID=<synthetic-uuid> node scripts/deploy-dev-worker.mjs --check`. It does not contact Cloudflare.
 - Confirm the VPC Service points to Gateway `127.0.0.1:8080` through its approved Tunnel, set and verify PUBLIC_ORIGIN, disable preview URLs, and establish an effective rate limit on the workers.dev signup and login paths before sharing the URL. Actual Builds settings, binding, and rate limiting remain unverified.
