@@ -26,7 +26,13 @@ let logDir;
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
     interrupted = true;
-    child?.kill(signal);
+    if (child?.pid && process.platform !== 'win32') {
+      try { process.kill(-child.pid, signal); } catch (error) {
+        if (error.code !== 'ESRCH') process.exitCode = 1;
+      }
+    } else {
+      child?.kill(signal);
+    }
   });
 }
 try {
@@ -52,6 +58,8 @@ try {
     const result = await new Promise((resolve, reject) => {
       child = spawn('npx', ['--yes', 'wrangler@4.169.0', 'deploy', '--config', generatedName], {
         cwd: root, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'],
+        // On POSIX npx and its descendants share a separate group for signal forwarding.
+        detached: process.platform !== 'win32',
       });
       const chunks = [];
       child.stdout.on('data', (chunk) => chunks.push(chunk));
