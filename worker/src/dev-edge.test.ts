@@ -602,7 +602,10 @@ describe('DEV same-origin edge configuration', () => {
 
 describe('VPC and public origin boundary', () => {
   it('uses only the VPC binding by default', async () => {
-    const fetchBinding = vi.fn(async (_url: string, _init: RequestInit) => json(200, {}));
+    const fetchBinding = vi.fn(async (url: string) => {
+      expect(url).toBe(`${GATEWAY}/api/finance/journals`);
+      return json(200, {});
+    });
     const response = await handleDevEdgeRequest(browser('/api/finance/journals'), { ...env, DEV_GATEWAY: { fetch: fetchBinding } });
     expect(response.status).toBe(200);
     expect(fetchBinding).toHaveBeenCalledOnce();
