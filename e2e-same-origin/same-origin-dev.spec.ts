@@ -9,6 +9,7 @@ import { createMockGateway } from './mock-gateway';
 // Requests reach the Worker handler through Playwright's route interception, so the same code
 // the DEV edge runs answers the page. The Gateway behind it is the in-memory mock.
 const GATEWAY_ORIGIN = 'https://gateway.dev.example.test';
+const SIMULATED_PUBLIC_ORIGIN = 'https://finance-test.example.workers.dev';
 const PASSWORD = 'correct-horse-1';
 
 type Gateway = ReturnType<typeof createMockGateway>;
@@ -17,14 +18,16 @@ async function routeApiThroughEdge(page: Page, env: DevEdgeEnv, gateway: Gateway
   await page.route('**/api/**', async (route) => {
     const request = route.request();
     const postData = request.postDataBuffer();
+    const browserUrl = new URL(request.url());
+    const headers = await request.allHeaders();
+    if (headers.origin) headers.origin = SIMULATED_PUBLIC_ORIGIN;
     const response = await handleDevEdgeRequest(
-      new Request(request.url(), {
+      new Request(`${SIMULATED_PUBLIC_ORIGIN}${browserUrl.pathname}${browserUrl.search}`, {
         method: request.method(),
-        headers: await request.allHeaders(),
+        headers,
         body: postData ? new Uint8Array(postData) : undefined,
       }),
-      env,
-      gateway.fetch,
+      { ...env, DEV_GATEWAY: { fetch: gateway.fetch } },
     );
     await route.fulfill({
       status: response.status,
@@ -116,9 +119,8 @@ async function pageFetch(
 
 test('reference signup, login, save, reload, re-login, logout and cross-account denial work through the same-origin edge', async ({
   page,
-  baseURL,
 }) => {
-  const origin = new URL(baseURL!).origin;
+  const origin = SIMULATED_PUBLIC_ORIGIN;
   const gateway = createMockGateway();
   await routeApiThroughEdge(page, { GATEWAY_ORIGIN, PUBLIC_ORIGIN: origin }, gateway);
   const bearers = recordBearers(page);

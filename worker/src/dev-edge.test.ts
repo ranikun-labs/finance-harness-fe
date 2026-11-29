@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  handleDevEdgeRequest,
+  handleDevEdgeRequest as handleEdge,
   isForbiddenRawPath,
   parseExactOrigin,
   parseUpstreamTimeout,
@@ -10,9 +10,12 @@ import {
   type DevEdgeEnv,
 } from './dev-edge';
 
-const PUBLIC = 'https://finance-dev.example.test';
+const PUBLIC = 'https://finance-dev.example.workers.dev';
 const GATEWAY = 'https://gateway.example.test';
-const env: DevEdgeEnv = { GATEWAY_ORIGIN: GATEWAY, PUBLIC_ORIGIN: PUBLIC };
+const env: DevEdgeEnv = { GATEWAY_ORIGIN: GATEWAY, PUBLIC_ORIGIN: PUBLIC, DEV_GATEWAY: { fetch: vi.fn() } };
+function handleDevEdgeRequest(request: Request, env: DevEdgeEnv, upstream?: (url: string, init: RequestInit) => Promise<Response>) {
+  return handleEdge(request, upstream ? { ...env, DEV_GATEWAY: { fetch: upstream } } : env);
+}
 const JOURNAL_ID = '550e8400-e29b-41d4-a716-446655440000';
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
@@ -293,7 +296,7 @@ describe('DEV same-origin edge API proxy', () => {
     await handleDevEdgeRequest(
       browser('/api/v1/auth/finance-reference/signup', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', origin: 'https://evil.example.test' },
+        headers: { 'content-type': 'application/json', origin: PUBLIC },
         body: '{}',
       }),
       env,
@@ -602,5 +605,28 @@ describe('DEV same-origin edge configuration', () => {
     expect(parseUpstreamTimeout('60000')).toBe(60_000);
     expect(() => parseUpstreamTimeout('60001')).toThrow();
     expect(() => parseUpstreamTimeout('1.5')).toThrow();
+  });
+});
+
+
+describe('VPC and public origin boundary', () => {
+  it('uses only the VPC binding by default', async () => {
+    const fetchBinding = vi.fn(async (_url: string, _init: RequestInit) => json(200, {}));
+    const response = await handleDevEdgeRequest(browser('/api/finance/journals'), { ...env, DEV_GATEWAY: { fetch: fetchBinding } });
+    expect(response.status).toBe(200);
+    expect(fetchBinding).toHaveBeenCalledOnce();
+    expect(fetchBinding.mock.calls[0][0]).toBe(`${GATEWAY}/api/finance/journals`);
+  });
+  it('fails closed without a binding', async () => {
+    const response = await handleDevEdgeRequest(browser('/api/finance/journals'), { ...env, DEV_GATEWAY: undefined });
+    expect(response.status).toBe(500);
+  });
+  it.each(['https://other.example.workers.dev', 'https://evil.example'])('rejects different request origin %s', async (origin) => {
+    const response = await handleDevEdgeRequest(new Request(`${origin}/api/finance/journals`), env);
+    expect(response.status).toBe(403);
+  });
+  it('rejects a mismatched Origin header', async () => {
+    const response = await handleDevEdgeRequest(browser('/api/finance/journals', { headers: { Origin: 'https://evil.example' } }), env);
+    expect(response.status).toBe(403);
   });
 });

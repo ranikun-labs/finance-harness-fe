@@ -3,12 +3,10 @@
 name = "finance-harness-fe-dev"
 main = "worker/src/index.ts"
 compatibility_date = "2026-11-01"
-# The custom domain is the only public entry. The workers.dev address must be disabled (ADR 0001, checklist 8).
-workers_dev = false
+# DEV uses the exact configured workers.dev origin; preview URLs are disabled.
+workers_dev = true
 # Preview URLs are disabled too: they are a second public entry (ADR 0001, checklist 10).
 preview_urls = false
-# Required in each deploy environment. No hostname is committed here. Example form:
-#   routes = [{ pattern = "<dev-fe-host>", custom_domain = true }]
 
 [assets]
 # Built with `pnpm build:dev-acceptance`, so the FE calls relative /api/finance paths.
@@ -19,10 +17,15 @@ not_found_handling = "single-page-application"
 run_worker_first = true
 
 # Required secrets/vars. Do not commit values. Set per environment, for example:
-#   wrangler secret put GATEWAY_ORIGIN   # https://<shared-gateway-host>  (no path)
+#   wrangler secret put GATEWAY_ORIGIN   # https://<private TLS SNI hostname> (no path)
 #   wrangler secret put PUBLIC_ORIGIN    # https://<this-worker-host>     (exact browser origin)
 # If either is missing or malformed, every /api request answers 500 JSON.
 
 [vars]
 # Optional. Upstream timeout in ms (whole number, 1-60000). Unset or "10000" is the default.
 UPSTREAM_TIMEOUT_MS = "10000"
+
+# Replace only after the exact DEV VPC Service is confirmed.
+[[vpc_services]]
+binding = "DEV_GATEWAY"
+service_id = "<DEV_GATEWAY_SERVICE_ID>"

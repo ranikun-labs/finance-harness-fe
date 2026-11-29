@@ -10,10 +10,10 @@ export interface DevEdgeEnv {
   PUBLIC_ORIGIN?: string;
   /** Upstream timeout in milliseconds: a whole number from 1 to 60000. Unset means 10000. */
   UPSTREAM_TIMEOUT_MS?: string;
+  DEV_GATEWAY?: { fetch: (url: string, init: RequestInit) => Promise<Response> };
   ASSETS?: { fetch: (request: Request) => Promise<Response> };
 }
 
-export type UpstreamFetch = (url: string, init: RequestInit) => Promise<Response>;
 
 const FINANCE_NAMESPACE = '/api/finance';
 const JOURNALS_PATH = '/api/finance/journals';
@@ -246,7 +246,6 @@ function financeRouteMethods(pathname: string): readonly string[] | null {
 export async function handleDevEdgeRequest(
   request: Request,
   env: DevEdgeEnv,
-  upstreamFetch: UpstreamFetch = (url, init) => fetch(url, init),
 ): Promise<Response> {
   // Checked on the raw string, before any URL normalization, for every path.
   if (isForbiddenRawPath(rawPathOf(request.url))) {
@@ -273,7 +272,13 @@ export async function handleDevEdgeRequest(
   try {
     gatewayOrigin = parseExactOrigin(env.GATEWAY_ORIGIN, 'GATEWAY_ORIGIN');
     // Validated so a missing or malformed public origin fails closed like the other settings.
-    parseExactOrigin(env.PUBLIC_ORIGIN, 'PUBLIC_ORIGIN');
+    const publicOrigin = parseExactOrigin(env.PUBLIC_ORIGIN, 'PUBLIC_ORIGIN');
+    const publicUrl = new URL(publicOrigin);
+    if (publicUrl.protocol !== 'https:' || !publicUrl.hostname.endsWith('.workers.dev')) throw new DevEdgeConfigError('Invalid public origin.');
+    if (url.origin !== publicOrigin || (request.headers.has('origin') && request.headers.get('origin') !== publicOrigin)) {
+      return jsonResponse(403, 'Forbidden.');
+    }
+    if (!env.DEV_GATEWAY || typeof env.DEV_GATEWAY.fetch !== 'function') throw new DevEdgeConfigError('Missing VPC binding.');
     timeoutMs = parseUpstreamTimeout(env.UPSTREAM_TIMEOUT_MS);
   } catch {
     // Fail closed without naming the setting values in the response.
@@ -312,7 +317,7 @@ export async function handleDevEdgeRequest(
 
   let upstream: Response;
   try {
-    upstream = await upstreamFetch(`${gatewayOrigin}${url.pathname}${url.search}`, {
+    upstream = await env.DEV_GATEWAY!.fetch(`${gatewayOrigin}${url.pathname}${url.search}`, {
       method: request.method,
       headers,
       redirect: 'manual',
