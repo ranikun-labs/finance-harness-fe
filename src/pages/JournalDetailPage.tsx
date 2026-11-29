@@ -1,6 +1,7 @@
 import { JournalDeleteControl } from '@/features/journal-delete/JournalLifecycleControls';
 import { DetailActionsSlotContext } from '@/features/journal-edit/DetailActionsSlotContext';
 import { JournalEditor } from '@/features/journal-edit/JournalEditor';
+import { SyntheticJournalAiReview } from '@/features/journal-review/SyntheticJournalAiReview';
 import { Link, useParams } from 'react-router';
 import { useState, type ReactNode } from 'react';
 
@@ -372,6 +373,15 @@ export function JournalDetailPage({ readPort }: JournalDetailPageProps) {
           <div className="pt-4">
             <JournalDetailContent detail={state.data} />
           </div>
+          {import.meta.env.DEV &&
+            import.meta.env.VITE_SYNTHETIC_JOURNAL_REVIEW === 'true' &&
+            state.data.revision !== undefined && (
+              <SyntheticJournalAiReview
+                key={`${state.data.journalId}:${state.data.revision}`}
+                journalId={state.data.journalId}
+                revision={state.data.revision}
+              />
+            )}
         </DetailActionsSlotContext.Provider>
       )}
     </Stack>

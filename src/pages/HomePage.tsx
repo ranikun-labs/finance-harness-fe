@@ -101,6 +101,9 @@ export function HomePage() {
         <p className="type-body text-text-secondary break-keep">{t('app.home.hero.description')}</p>
       </header>
 
+      {import.meta.env.DEV && import.meta.env.VITE_SYNTHETIC_CONVERSATION === 'true' && (
+        <Link to={APP_ROUTE_PATHS.syntheticConversation}>로컬 합성 대화 열기</Link>
+      )}
       <Card className="min-w-0 p-5 sm:p-6">
         <form className="flex min-w-0 flex-col gap-4" onSubmit={handleSubmit} noValidate>
           <p className="type-supporting text-text-secondary break-keep">
