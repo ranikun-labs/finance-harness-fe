@@ -336,7 +336,7 @@ export function AppRouter({
               />
               <Route
                 path={toRelativeUnder(APP_BASE, APP_ROUTE_PATHS.journalDetail)}
-                element={<LazyJournalDetailPage />}
+                element={<LazyJournalDetailPage syntheticReviewEnabled={!referenceAuthEnabled && import.meta.env.DEV && import.meta.env.VITE_SYNTHETIC_JOURNAL_REVIEW === 'true'} />}
               />
               <Route
                 path={toRelativeUnder(APP_BASE, APP_ROUTE_PATHS.journalReview)}

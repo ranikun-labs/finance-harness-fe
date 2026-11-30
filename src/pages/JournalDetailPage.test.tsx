@@ -1,6 +1,8 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); sessionStorage.removeItem('syntheticJournalReviewToken'); });
 
 import {
   APP_ROUTE_PATHS,
@@ -65,6 +67,22 @@ function successfulPort(detail: object): JournalReadPort {
 }
 
 describe('JournalDetailPage', () => {
+  it('enables synthetic recap only when explicitly selected for a synthetic Journal', async () => {
+    vi.stubEnv('VITE_SYNTHETIC_JOURNAL_REVIEW', 'true');
+    sessionStorage.setItem('syntheticJournalReviewToken', 'synthetic-fixture-token');
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 200 }));
+    render(
+      <MemoryRouter initialEntries={[buildAppJournalDetailPath(PRIMARY_INVESTMENT_ID)]}>
+        <I18nProvider locale="ko"><Routes><Route path={APP_ROUTE_PATHS.journalDetail}
+          element={<JournalDetailPage syntheticReviewEnabled readPort={successfulPort({ ...INVESTMENT_DETAIL, revision: 1 })} />} />
+        </Routes></I18nProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'AI 복기 시작' }));
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+    expect(String(fetcher.mock.calls[0][0])).toContain('/synthetic-ai-review');
+  });
+
   it('renders an investment detail through the canonical fields only', async () => {
     renderPage(buildAppJournalDetailPath(PRIMARY_INVESTMENT_ID), successfulPort(INVESTMENT_DETAIL));
 

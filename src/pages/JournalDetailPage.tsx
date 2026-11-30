@@ -327,9 +327,10 @@ function JournalDetailContent({ detail }: { detail: JournalDetailViewModel }) {
 
 export interface JournalDetailPageProps {
   readPort?: JournalReadPort;
+  syntheticReviewEnabled?: boolean;
 }
 
-export function JournalDetailPage({ readPort }: JournalDetailPageProps) {
+export function JournalDetailPage({ readPort, syntheticReviewEnabled = false }: JournalDetailPageProps) {
   const { id } = useParams();
   const contextPort = useJournalReadPort();
   const { state, retry } = useJournalDetail(readPort ?? contextPort, id);
@@ -373,7 +374,8 @@ export function JournalDetailPage({ readPort }: JournalDetailPageProps) {
           <div className="pt-4">
             <JournalDetailContent detail={state.data} />
           </div>
-          {import.meta.env.DEV &&
+          {syntheticReviewEnabled &&
+            import.meta.env.DEV &&
             import.meta.env.VITE_SYNTHETIC_JOURNAL_REVIEW === 'true' &&
             state.data.revision !== undefined && (
               <SyntheticJournalAiReview
