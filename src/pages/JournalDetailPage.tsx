@@ -1,3 +1,4 @@
+import { Card, cn } from '@ranikun-labs/react-ui';
 import { JournalDeleteControl } from '@/features/journal-delete/JournalLifecycleControls';
 import { DetailActionsSlotContext } from '@/features/journal-edit/DetailActionsSlotContext';
 import { JournalEditor } from '@/features/journal-edit/JournalEditor';
@@ -7,7 +8,6 @@ import { useState, type ReactNode } from 'react';
 import { RecordTagText } from '@/components/common/RecordTagText';
 import { Stack } from '@/components/layout/Stack';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { ErrorState } from '@/components/ui/error-state';
 import { InfoList, InfoRow } from '@/components/ui/info-row';
 import { APP_ROUTE_PATHS, buildAppJournalReviewPath } from '@/constants/routes';
@@ -20,7 +20,6 @@ import { useJournalDetail } from '@/features/journal-read/model/useJournalDetail
 import type { JournalDetailViewModel } from '@/features/journal-read/model/journalReadViewModel';
 import { useTranslation } from '@/i18n/I18nContext';
 import { formatJournalInstant, formatJournalOccurredAt } from '@/lib/date';
-import { cn } from '@/lib/utils';
 
 /**
  * 읽기 본문 줄 길이 상한. Tailwind 스케일(`max-w-2xl`, 672px)을 쓴다. #46의 720px는 스케일 밖
