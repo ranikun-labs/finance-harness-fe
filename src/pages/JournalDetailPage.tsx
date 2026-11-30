@@ -51,7 +51,7 @@ function DetailHeader({
         aria-label={backLabel}
         className={cn(
           buttonVariants({ variant: 'text-neutral', size: 'icon' }),
-          'journal-detail-back type-section-title shrink-0',
+          'journal-detail-back type-section-title shrink-0 font-semibold',
         )}
         to={APP_ROUTE_PATHS.journalList}
       >

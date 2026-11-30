@@ -260,6 +260,7 @@ describe('JournalDetailPage', () => {
         'aria-label',
         ko.app.journalDetail.backLabel,
       );
+      expect(container.querySelector('.journal-detail-back')).toHaveClass('font-semibold');
       expect(container.querySelector('h1.journal-detail-heading')).toHaveTextContent(
         ko.app.journalDetail.headerTitle,
       );
