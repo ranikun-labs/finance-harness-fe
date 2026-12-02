@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createHmac } from 'node:crypto';
 
 import {
   handleDevEdgeRequest as handleEdge,
@@ -783,5 +784,132 @@ describe('VPC and public origin boundary', () => {
   it('rejects a mismatched Origin header', async () => {
     const response = await handleDevEdgeRequest(browser('/api/finance/journals', { headers: { Origin: 'https://evil.example' } }), env);
     expect(response.status).toBe(403);
+  });
+});
+
+describe('DEV same-origin edge wake of the stopped services', () => {
+  const WAKE_URL = 'https://wake.example.test/';
+  const WAKE_SECRET = 'test-only-wake-key';
+  const FINANCE_GET = '/api/finance/journals?limit=20';
+  const wakeEnv: DevEdgeEnv = {
+    ...env,
+    WAKE_URL,
+    WAKE_HMAC_SECRET: WAKE_SECRET,
+    WAKE_SERVICE: 'finance',
+  };
+  const timeoutError = () => Object.assign(new Error('timed out'), { name: 'TimeoutError' });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** Replaces global fetch for the wake call only. Returns the mock so tests can inspect calls. */
+  function stubWake(impl: () => Promise<Response> = async () => new Response('{}', { status: 202 })) {
+    const wake = vi.fn(impl);
+    vi.stubGlobal('fetch', wake);
+    return wake;
+  }
+
+  it('wakes the service with an HMAC the wake Lambda accepts, then answers starting with Retry-After', async () => {
+    const wake = stubWake();
+    const response = await handleDevEdgeRequest(browser(FINANCE_GET), wakeEnv, async () => {
+      throw new TypeError('socket closed');
+    });
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get('retry-after')).toBe('30');
+    expect(await response.json()).toEqual({
+      status: 503,
+      message: 'The Finance DEV server is starting. Retry shortly.',
+    });
+
+    expect(wake).toHaveBeenCalledTimes(1);
+    const [url, init] = wake.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(WAKE_URL);
+    expect(init.method).toBe('POST');
+    const body = init.body as string;
+    expect(JSON.parse(body)).toEqual({ service: 'finance' });
+    const headers = init.headers as Record<string, string>;
+    const timestamp = headers['x-wake-timestamp']!;
+    expect(timestamp).toMatch(/^\d+$/);
+    expect(Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp))).toBeLessThanOrEqual(60);
+    // Same construction as wake.py: HMAC-SHA256 over "<timestamp>.<raw body>", lowercase hex.
+    const expected = createHmac('sha256', WAKE_SECRET).update(`${timestamp}.${body}`).digest('hex');
+    expect(headers['x-wake-signature']).toBe(expected);
+  });
+
+  it('answers starting for a timed-out GET and keeps 504 for a timed-out POST, but still wakes', async () => {
+    const wake = stubWake();
+    const get = await handleDevEdgeRequest(browser(FINANCE_GET), wakeEnv, async () => {
+      throw timeoutError();
+    });
+    expect(get.status).toBe(503);
+
+    const post = await handleDevEdgeRequest(
+      browser(LOGIN, { method: 'POST', body: '{}', headers: { origin: PUBLIC, 'content-type': 'application/json', 'cf-connecting-ip': CLIENT } }),
+      wakeEnv,
+      async () => {
+        throw timeoutError();
+      },
+    );
+    expect(post.status).toBe(504);
+    expect(await post.json()).toEqual({ status: 504, message: 'The Finance API did not respond in time.' });
+    expect(wake).toHaveBeenCalledTimes(2);
+  });
+
+  it('treats a non-JSON 503 from a proxy as services down and wakes', async () => {
+    const wake = stubWake();
+    const response = await handleDevEdgeRequest(browser(FINANCE_GET), wakeEnv, async () => html(503));
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get('retry-after')).toBe('30');
+    expect(wake).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes a JSON 503 from the Gateway through unchanged and does not wake', async () => {
+    const wake = stubWake();
+    const body = { status: 503, message: 'Service busy. Retry later.' };
+    const response = await handleDevEdgeRequest(browser(FINANCE_GET), wakeEnv, async () => json(503, body));
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get('retry-after')).toBeNull();
+    expect(await response.json()).toEqual(body);
+    expect(wake).not.toHaveBeenCalled();
+  });
+
+  it('still answers starting when the wake call itself fails, and does not leak its error', async () => {
+    stubWake(async () => {
+      throw new Error(`connect failed for ${WAKE_SECRET}`);
+    });
+    const response = await handleDevEdgeRequest(browser(FINANCE_GET), wakeEnv, async () => {
+      throw new TypeError('socket closed');
+    });
+
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain(WAKE_SECRET);
+  });
+
+  it('keeps the previous 502 answer and makes no wake call when wake is not configured', async () => {
+    const wake = stubWake();
+    const response = await handleDevEdgeRequest(browser(FINANCE_GET), env, async () => {
+      throw new TypeError('socket closed');
+    });
+
+    expect(response.status).toBe(502);
+    expect(wake).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a plain HTTP URL', 'http://wake.example.test/'],
+    ['a URL with credentials', 'https://user:pw@wake.example.test/'],
+    ['a value that is not a URL', 'not a url'],
+  ])('makes no wake call for %s and keeps the 502 answer', async (_label, wakeUrl) => {
+    const wake = stubWake();
+    const response = await handleDevEdgeRequest(browser(FINANCE_GET), { ...wakeEnv, WAKE_URL: wakeUrl }, async () => {
+      throw new TypeError('socket closed');
+    });
+
+    expect(response.status).toBe(502);
+    expect(wake).not.toHaveBeenCalled();
   });
 });
