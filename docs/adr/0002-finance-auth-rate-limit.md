@@ -6,8 +6,9 @@ Status: accepted for the DEV same-origin Worker. Not yet verified in the deploye
 
 ADR 0001 exposes the DEV frontend on a public workers.dev origin. Two of its routes are public
 and credential-bearing: `POST /api/v1/auth/finance-reference/signup` and `.../login`. ADR 0001
-requires an effective rate limit on both before the URL is shared. Signup also answers 409 for an
-existing account, so unlimited signup lets a caller enumerate accounts.
+requires an effective rate limit on both before the URL is shared. Signup answers 202 with the same
+body for new and existing login IDs, so its response does not reveal which accounts exist. Without a
+limit, though, a caller can still create accounts and guess passwords at unbounded rate.
 
 ## Decision
 
@@ -37,8 +38,11 @@ two Cloudflare Rate Limiting bindings declared in `wrangler.toml`:
 
 - Limits are per Cloudflare edge client, not per account. Many users behind one NAT or one IPv6
   /64 share a budget. The 6 and 10 values are a starting point, not a measured threshold.
-- Signup still returns 409 for an existing account. The limit slows enumeration but does not
-  remove the signal. Removing the signal needs a Gateway contract change, which is out of scope.
+- Signup returns 202 with the same body for new and existing login IDs
+  (`FinanceReferenceSignupController` in `ranikun-labs/platform-services`, `accepted()` on both
+  branches), so the response does not reveal account existence. The limit bounds account-creation
+  volume and password guessing, not enumeration. The same response does not show that timing is
+  equal for new and existing IDs. This ADR does not measure timing.
 - Rate limiting in Cloudflare is eventually consistent per location. A determined attacker
   spreading requests across many addresses is not stopped by this layer.
 - Fail-closed means a binding misconfiguration makes sign-in unavailable on DEV rather than
