@@ -10,6 +10,16 @@ export interface DevEdgeEnv {
   UPSTREAM_TIMEOUT_MS?: string;
   DEV_GATEWAY?: { fetch: (url: string, init: RequestInit) => Promise<Response> };
   ASSETS?: { fetch: (request: Request) => Promise<Response> };
+  /**
+   * Cloudflare Rate Limiting bindings for the two POST auth paths (wrangler.toml `ratelimits`).
+   * Required for their path only: a missing binding fails closed with JSON 500 before the Gateway.
+   */
+  SIGNUP_RATE_LIMITER?: AuthRateLimiter;
+  LOGIN_RATE_LIMITER?: AuthRateLimiter;
+}
+
+export interface AuthRateLimiter {
+  limit: (options: { key: string }) => Promise<{ success: boolean }>;
 }
 
 
@@ -22,6 +32,16 @@ const SIGNUP_PATH = '/api/v1/auth/finance-reference/signup';
 const LOGIN_PATH = '/api/v1/auth/finance-reference/login';
 // The complete reference-auth route set the FE calls (src/features/auth). All are POST.
 const AUTH_POST_PATHS: ReadonlySet<string> = new Set([LOGIN_PATH, SIGNUP_PATH]);
+/** Each limited auth path reads its own binding, so signup and login budgets never share a counter. */
+const AUTH_RATE_LIMITER_BINDINGS: ReadonlyMap<string, 'SIGNUP_RATE_LIMITER' | 'LOGIN_RATE_LIMITER'> =
+  new Map([
+    [SIGNUP_PATH, 'SIGNUP_RATE_LIMITER'],
+    [LOGIN_PATH, 'LOGIN_RATE_LIMITER'],
+  ]);
+/** Fixed window of both `simple` bindings in wrangler.toml. Also sent as Retry-After on 429. */
+const AUTH_RATE_LIMIT_PERIOD_SECONDS = 60;
+/** IPv6 clients are limited per /64: one subscriber commonly controls the whole /64. */
+const IPV6_LIMIT_PREFIX_GROUPS = 4;
 const UUID_SEGMENT = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const JOURNAL_DETAIL = new RegExp(`^${JOURNALS_PATH}/${UUID_SEGMENT}$`);
 const JOURNAL_LIFECYCLE = new RegExp(`^${JOURNALS_PATH}/${UUID_SEGMENT}/(delete|restore)$`);
@@ -231,6 +251,101 @@ function toEdgeResponse(upstream: Response): Response {
   return new Response(upstream.body, { status, headers });
 }
 
+/** Dotted-quad IPv4 into four octets, or null. Leading zeros are accepted and normalized away. */
+function parseIPv4(value: string): number[] | null {
+  const parts = value.split('.');
+  if (parts.length !== 4) return null;
+  const octets: number[] = [];
+  for (const part of parts) {
+    if (!/^\d{1,3}$/.test(part)) return null;
+    const octet = Number(part);
+    if (octet > 255) return null;
+    octets.push(octet);
+  }
+  return octets;
+}
+
+/** IPv6 text (with optional `::` and embedded IPv4 tail) into eight 16-bit groups, or null. */
+function parseIPv6(value: string): number[] | null {
+  if (value.includes('%')) return null; // zone identifiers are not expected from Cloudflare
+  let text = value;
+  const lastColon = text.lastIndexOf(':');
+  if (lastColon === -1) return null;
+  const tail = text.slice(lastColon + 1);
+  if (tail.includes('.')) {
+    const v4 = parseIPv4(tail);
+    if (!v4) return null;
+    text = `${text.slice(0, lastColon + 1)}${((v4[0]! << 8) | v4[1]!).toString(16)}:${((v4[2]! << 8) | v4[3]!).toString(16)}`;
+  }
+  const halves = text.split('::');
+  if (halves.length > 2) return null;
+  const groupsOf = (part: string): string[] => (part === '' ? [] : part.split(':'));
+  const head = groupsOf(halves[0] ?? '');
+  const rest = halves.length === 2 ? groupsOf(halves[1] ?? '') : [];
+  const present = head.length + rest.length;
+  if (halves.length === 1 ? present !== 8 : present > 7) return null;
+  const toNumber = (group: string): number | null =>
+    /^[0-9a-f]{1,4}$/i.test(group) ? Number.parseInt(group, 16) : null;
+  const headValues = head.map(toNumber);
+  const restValues = rest.map(toNumber);
+  if (headValues.some((v) => v === null) || restValues.some((v) => v === null)) return null;
+  const zeros = new Array<number>(8 - present).fill(0);
+  return [...(headValues as number[]), ...zeros, ...(restValues as number[])];
+}
+
+/**
+ * The rate-limit identity for a verified client address. IPv4 keeps its canonical dotted form.
+ * IPv4-mapped IPv6 (::ffff:a.b.c.d) is the same client as its IPv4 form. Other IPv6 is keyed by
+ * its /64 prefix. Returns null for anything unparseable, so the caller fails closed.
+ */
+export function rateLimitClientKey(address: string): string | null {
+  const v4 = parseIPv4(address);
+  if (v4) return v4.join('.');
+  const v6 = parseIPv6(address);
+  if (!v6) return null;
+  const mapped = v6.slice(0, 5).every((group) => group === 0) && v6[5] === 0xffff;
+  if (mapped) {
+    const hi = v6[6]!;
+    const lo = v6[7]!;
+    return [hi >> 8, hi & 0xff, lo >> 8, lo & 0xff].join('.');
+  }
+  const prefix = v6
+    .slice(0, IPV6_LIMIT_PREFIX_GROUPS)
+    .map((group) => group.toString(16))
+    .join(':');
+  return `${prefix}::/64`;
+}
+
+/**
+ * Per-client limit for one POST auth path, counted at the edge before any upstream call.
+ * Key: normalized client identity plus path. Fails closed: a missing binding answers JSON 500;
+ * an invalid client address or a limiter error answers JSON 503. Nothing is forwarded in those
+ * cases. Returns a Response when the request must not proceed, otherwise null.
+ */
+async function checkAuthRateLimit(
+  request: Request,
+  pathname: string,
+  limiter: AuthRateLimiter | undefined,
+): Promise<Response | null> {
+  if (!limiter || typeof limiter.limit !== 'function') {
+    return jsonResponse(500, 'The DEV edge is not configured.');
+  }
+  const clientKey = rateLimitClientKey(request.headers.get('cf-connecting-ip') ?? '');
+  if (clientKey === null) {
+    return jsonResponse(503, 'The rate limiter is unavailable.');
+  }
+  let outcome: { success: boolean };
+  try {
+    outcome = await limiter.limit({ key: `${clientKey}|${pathname}` });
+  } catch {
+    return jsonResponse(503, 'The rate limiter is unavailable.');
+  }
+  if (outcome.success) return null;
+  return jsonResponse(429, 'Too many requests.', {
+    'retry-after': String(AUTH_RATE_LIMIT_PERIOD_SECONDS),
+  });
+}
+
 /** Returns the allowed methods for a Finance path, or null when the path is not a known route. */
 function financeRouteMethods(pathname: string): readonly string[] | null {
   for (const [test, methods] of FINANCE_ROUTE_METHODS) {
@@ -293,6 +408,13 @@ export async function handleDevEdgeRequest(
     if (!methods.includes(request.method)) {
       return jsonResponse(405, 'Method not allowed.', { allow: methods.join(', ') });
     }
+  }
+
+  // Counted after the method check, so a rejected method never spends the budget.
+  const limiterBinding = AUTH_RATE_LIMITER_BINDINGS.get(url.pathname);
+  if (limiterBinding !== undefined) {
+    const limited = await checkAuthRateLimit(request, url.pathname, env[limiterBinding]);
+    if (limited) return limited;
   }
 
   const headers = new Headers();

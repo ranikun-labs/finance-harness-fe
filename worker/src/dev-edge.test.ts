@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -6,13 +8,26 @@ import {
   isForbiddenRawPath,
   parseExactOrigin,
   parseUpstreamTimeout,
+  rateLimitClientKey,
   rawPathOf,
+  type AuthRateLimiter,
   type DevEdgeEnv,
 } from './dev-edge';
 
 const PUBLIC = 'https://finance-dev.example.workers.dev';
 const GATEWAY = 'http://dev-gateway.internal:8080';
-const env: DevEdgeEnv = { PUBLIC_ORIGIN: PUBLIC, DEV_GATEWAY: { fetch: vi.fn() } };
+const SIGNUP = '/api/v1/auth/finance-reference/signup';
+const LOGIN = '/api/v1/auth/finance-reference/login';
+const CLIENT = '203.0.113.7';
+function allowAll(): AuthRateLimiter {
+  return { limit: vi.fn(async () => ({ success: true })) };
+}
+const env: DevEdgeEnv = {
+  PUBLIC_ORIGIN: PUBLIC,
+  DEV_GATEWAY: { fetch: vi.fn() },
+  SIGNUP_RATE_LIMITER: allowAll(),
+  LOGIN_RATE_LIMITER: allowAll(),
+};
 function handleDevEdgeRequest(request: Request, env: DevEdgeEnv, upstream?: (url: string, init: RequestInit) => Promise<Response>) {
   return handleEdge(request, upstream ? { ...env, DEV_GATEWAY: { fetch: upstream } } : env);
 }
@@ -174,7 +189,7 @@ describe('DEV same-origin edge auth routes', () => {
       await handleDevEdgeRequest(
         browser(path, {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', 'cf-connecting-ip': CLIENT },
           body: JSON.stringify({ userId: 'a', password: 'b' }),
         }),
         env,
@@ -296,7 +311,7 @@ describe('DEV same-origin edge API proxy', () => {
     await handleDevEdgeRequest(
       browser('/api/v1/auth/finance-reference/signup', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', origin: PUBLIC },
+        headers: { 'content-type': 'application/json', origin: PUBLIC, 'cf-connecting-ip': CLIENT },
         body: '{}',
       }),
       env,
@@ -307,7 +322,7 @@ describe('DEV same-origin edge API proxy', () => {
     await handleDevEdgeRequest(
       browser('/api/v1/auth/finance-reference/login', {
         method: 'POST',
-        headers: { origin: PUBLIC },
+        headers: { origin: PUBLIC, 'cf-connecting-ip': CLIENT },
         body: '{}',
       }),
       env,
@@ -404,7 +419,11 @@ describe('DEV same-origin edge API proxy', () => {
       json(429, { status: 429, message: 'slow down' }, { 'retry-after': '30' }),
     );
     const response = await handleDevEdgeRequest(
-      browser('/api/v1/auth/finance-reference/login', { method: 'POST', body: '{}' }),
+      browser('/api/v1/auth/finance-reference/login', {
+        method: 'POST',
+        headers: { 'cf-connecting-ip': CLIENT },
+        body: '{}',
+      }),
       env,
       upstream,
     );
@@ -599,6 +618,148 @@ describe('DEV same-origin edge configuration', () => {
   });
 });
 
+
+function limiter(result: { success: boolean } | Error = { success: true }): AuthRateLimiter & {
+  limit: ReturnType<typeof vi.fn>;
+} {
+  return {
+    limit: vi.fn(async () => {
+      if (result instanceof Error) throw result;
+      return result;
+    }),
+  };
+}
+
+function authPost(path: string, headers: Record<string, string> = { 'cf-connecting-ip': CLIENT }) {
+  return browser(path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: '{}' });
+}
+
+describe('DEV same-origin edge auth rate limit', () => {
+  it('counts signup and login in their own bindings, keyed by client and path, then forwards', async () => {
+    const signupLimiter = limiter();
+    const loginLimiter = limiter();
+    const upstream = vi.fn(async () => json(200, { status: 200 }));
+    const testEnv = { ...env, SIGNUP_RATE_LIMITER: signupLimiter, LOGIN_RATE_LIMITER: loginLimiter };
+
+    await handleDevEdgeRequest(authPost(SIGNUP), testEnv, upstream);
+    await handleDevEdgeRequest(authPost(LOGIN), testEnv, upstream);
+
+    expect(signupLimiter.limit).toHaveBeenCalledOnce();
+    expect(signupLimiter.limit).toHaveBeenCalledWith({ key: `${CLIENT}|${SIGNUP}` });
+    expect(loginLimiter.limit).toHaveBeenCalledOnce();
+    expect(loginLimiter.limit).toHaveBeenCalledWith({ key: `${CLIENT}|${LOGIN}` });
+    expect(upstream).toHaveBeenCalledTimes(2);
+  });
+
+  it('answers an exceeded limit with JSON 429 and Retry-After 60 without calling the Gateway', async () => {
+    const upstream = vi.fn();
+    const response = await handleDevEdgeRequest(
+      authPost(LOGIN),
+      { ...env, LOGIN_RATE_LIMITER: limiter({ success: false }) },
+      upstream,
+    );
+    expect(response.status).toBe(429);
+    expect(response.headers.get('retry-after')).toBe('60');
+    expect(response.headers.get('content-type')).toContain('application/json');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.json()).toEqual({ status: 429, message: 'Too many requests.' });
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['signup', SIGNUP, 'SIGNUP_RATE_LIMITER'],
+    ['login', LOGIN, 'LOGIN_RATE_LIMITER'],
+  ] as const)('fails closed with JSON 500 when the %s binding is missing', async (_label, path, binding) => {
+    const upstream = vi.fn();
+    const response = await handleDevEdgeRequest(authPost(path), { ...env, [binding]: undefined }, upstream);
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ status: 500, message: 'The DEV edge is not configured.' });
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it('answers a limiter error with JSON 503 and forwards nothing', async () => {
+    const upstream = vi.fn();
+    const response = await handleDevEdgeRequest(
+      authPost(SIGNUP),
+      { ...env, SIGNUP_RATE_LIMITER: limiter(new Error('backend down')) },
+      upstream,
+    );
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ status: 503, message: 'The rate limiter is unavailable.' });
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a missing client address', {}],
+    ['an unparseable client address', { 'cf-connecting-ip': 'not-an-ip' }],
+  ])('answers %s with JSON 503 without counting or forwarding', async (_label, headers) => {
+    const signupLimiter = limiter();
+    const upstream = vi.fn();
+    const response = await handleDevEdgeRequest(
+      authPost(SIGNUP, headers),
+      { ...env, SIGNUP_RATE_LIMITER: signupLimiter },
+      upstream,
+    );
+    expect(response.status).toBe(503);
+    expect(signupLimiter.limit).not.toHaveBeenCalled();
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it('does not count a method the route rejects', async () => {
+    const loginLimiter = limiter();
+    const upstream = vi.fn();
+    const response = await handleDevEdgeRequest(
+      browser(LOGIN, { method: 'GET', headers: { 'cf-connecting-ip': CLIENT } }),
+      { ...env, LOGIN_RATE_LIMITER: loginLimiter },
+      upstream,
+    );
+    expect(response.status).toBe(405);
+    expect(loginLimiter.limit).not.toHaveBeenCalled();
+  });
+
+  it('does not count non-auth Finance routes', async () => {
+    const signupLimiter = limiter();
+    const loginLimiter = limiter();
+    const upstream = vi.fn(async () => json(200, { status: 200 }));
+    await handleDevEdgeRequest(
+      browser('/api/finance/journals'),
+      { ...env, SIGNUP_RATE_LIMITER: signupLimiter, LOGIN_RATE_LIMITER: loginLimiter },
+      upstream,
+    );
+    expect(signupLimiter.limit).not.toHaveBeenCalled();
+    expect(loginLimiter.limit).not.toHaveBeenCalled();
+    expect(upstream).toHaveBeenCalledOnce();
+  });
+
+  it('declares signup 6 and login 10 per 60 s in wrangler.toml with non-secret namespace IDs', () => {
+    const toml = readFileSync(new URL('../../wrangler.toml', import.meta.url), 'utf8');
+    expect(toml).toMatch(/name = "SIGNUP_RATE_LIMITER"\nnamespace_id = "2001"\n\[ratelimits\.simple\]\nlimit = 6\nperiod = 60/);
+    expect(toml).toMatch(/name = "LOGIN_RATE_LIMITER"\nnamespace_id = "2002"\n\[ratelimits\.simple\]\nlimit = 10\nperiod = 60/);
+  });
+});
+
+describe('rate limit client identity', () => {
+  it('keys IPv4 by its canonical dotted form', () => {
+    expect(rateLimitClientKey('203.0.113.7')).toBe('203.0.113.7');
+    expect(rateLimitClientKey('203.000.113.007')).toBe('203.0.113.7');
+  });
+
+  it('treats IPv4-mapped IPv6 as the same client as its IPv4 form', () => {
+    expect(rateLimitClientKey('::ffff:203.0.113.7')).toBe('203.0.113.7');
+  });
+
+  it('groups IPv6 by /64 so one subscriber cannot rotate addresses inside it', () => {
+    expect(rateLimitClientKey('2001:db8:1:2:aaaa::1')).toBe('2001:db8:1:2::/64');
+    expect(rateLimitClientKey('2001:db8:1:2:ffff::9')).toBe('2001:db8:1:2::/64');
+    expect(rateLimitClientKey('2001:db8:1:3::1')).toBe('2001:db8:1:3::/64');
+  });
+
+  it('returns null for unparseable or zoned addresses', () => {
+    expect(rateLimitClientKey('garbage')).toBeNull();
+    expect(rateLimitClientKey('256.0.0.1')).toBeNull();
+    expect(rateLimitClientKey('2001:db8::1%eth0')).toBeNull();
+  });
+});
 
 describe('VPC and public origin boundary', () => {
   it('uses only the VPC binding by default', async () => {
