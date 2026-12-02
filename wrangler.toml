@@ -28,3 +28,19 @@ UPSTREAM_TIMEOUT_MS = "10000"
 [[vpc_services]]
 binding = "DEV_GATEWAY"
 service_id = "<DEV_GATEWAY_SERVICE_ID>"
+
+# Per-client limits for the two POST auth paths (worker/src/dev-edge.ts). Fixed 60 s windows.
+# Missing bindings fail closed with JSON 500 for their path. Namespace IDs are not secrets.
+[[ratelimits]]
+name = "SIGNUP_RATE_LIMITER"
+namespace_id = "2001"
+[ratelimits.simple]
+limit = 6
+period = 60
+
+[[ratelimits]]
+name = "LOGIN_RATE_LIMITER"
+namespace_id = "2002"
+[ratelimits.simple]
+limit = 10
+period = 60

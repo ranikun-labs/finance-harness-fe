@@ -10,6 +10,11 @@ import { createMockGateway } from './mock-gateway';
 // the DEV edge runs answers the page. The Gateway behind it is the in-memory mock.
 const SIMULATED_PUBLIC_ORIGIN = 'https://finance-test.example.workers.dev';
 const PASSWORD = 'correct-horse-1';
+// Cloudflare sets cf-connecting-ip on every edge request; the browser never sends it. TEST-NET-3 address.
+const SIMULATED_CLIENT_IP = '203.0.113.10';
+// The auth limiters are exercised by the unit tests (worker/src/dev-edge.test.ts). This fixture
+// checks the journey, so both bindings allow every call.
+const ALLOW_ALL_LIMITER = { limit: async () => ({ success: true }) };
 
 type Gateway = ReturnType<typeof createMockGateway>;
 
@@ -19,6 +24,7 @@ async function routeApiThroughEdge(page: Page, env: DevEdgeEnv, gateway: Gateway
     const postData = request.postDataBuffer();
     const browserUrl = new URL(request.url());
     const headers = await request.allHeaders();
+    headers['cf-connecting-ip'] = SIMULATED_CLIENT_IP;
     if (headers.origin) headers.origin = SIMULATED_PUBLIC_ORIGIN;
     const response = await handleDevEdgeRequest(
       new Request(`${SIMULATED_PUBLIC_ORIGIN}${browserUrl.pathname}${browserUrl.search}`, {
@@ -121,7 +127,15 @@ test('reference signup, login, save, reload, re-login, logout and cross-account 
 }) => {
   const origin = SIMULATED_PUBLIC_ORIGIN;
   const gateway = createMockGateway();
-  await routeApiThroughEdge(page, { PUBLIC_ORIGIN: origin }, gateway);
+  await routeApiThroughEdge(
+    page,
+    {
+      PUBLIC_ORIGIN: origin,
+      SIGNUP_RATE_LIMITER: ALLOW_ALL_LIMITER,
+      LOGIN_RATE_LIMITER: ALLOW_ALL_LIMITER,
+    },
+    gateway,
+  );
   const bearers = recordBearers(page);
 
   const stamp = Date.now();
