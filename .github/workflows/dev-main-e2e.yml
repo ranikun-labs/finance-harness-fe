@@ -59,6 +59,13 @@ jobs:
         run: >-
           pnpm exec playwright test --config playwright.dialog-harness.config.ts
           --trace retain-on-failure --fail-on-flaky-tests --output test-results/dialog
+      # 같은 origin DEV edge 스펙. 가입·로그인 횟수 제한 픽스처가 CI에서 실제로 검증된다.
+      # webServer가 dist-dev-acceptance를 빌드하므로 위의 Chromium 설치 단계를 재사용한다. 추가 secret 없음.
+      - name: Same-origin DEV edge e2e
+        if: ${{ !cancelled() }}
+        run: >-
+          pnpm run test:same-origin --trace retain-on-failure --fail-on-flaky-tests
+          --output test-results/same-origin
       - name: Upload Playwright report and traces on failure
         if: ${{ failure() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -69,5 +76,6 @@ jobs:
             test-results/main/
             test-results/editor/
             test-results/dialog/
+            test-results/same-origin/
           retention-days: 3
           if-no-files-found: ignore
