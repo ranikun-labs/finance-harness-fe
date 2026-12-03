@@ -1,4 +1,4 @@
-name: Finance Korean synthetic browser controls (private FE)
+name: Finance Platform synthetic browser (private FE)
 on:
   push:
     branches: [review/finance-ko-browser-16bb-ci]
@@ -7,30 +7,34 @@ permissions:
 jobs:
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
-      - name: Checkout pinned same-repository frontend
+      - name: Checkout pinned private frontend
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: 024d805f63589e8697b568b1cb8bd577f814a861
           path: be/fe
           persist-credentials: false
-      - name: Verify frontend
-        run: |
-          test "$(git -C be/fe rev-parse HEAD)" = 024d805f63589e8697b568b1cb8bd577f814a861
-          test "$(git -C be/fe rev-parse HEAD^{tree})" = 0ba61418caa972f1af23c5bdfda0dea6416f9742
-      - name: Fetch public backend and synthetic harness without credentials
+      - name: Fetch exact public synthetic sources
         shell: bash
         run: |
           set -euo pipefail
+          test "$(git -C be/fe rev-parse HEAD)" = 024d805f63589e8697b568b1cb8bd577f814a861
+          test "$(git -C be/fe rev-parse HEAD^{tree})" = 0ba61418caa972f1af23c5bdfda0dea6416f9742
           export GIT_TERMINAL_PROMPT=0
           git -C be init --quiet
-          git -C be -c credential.helper= fetch --no-tags --depth=2 https://github.com/ranikun-labs/finance-harness-be.git 4fb5d13f62233f7fd644f478536598883472b6f5
+          git -C be -c credential.helper= fetch --no-tags --depth=4 https://github.com/ranikun-labs/finance-harness-be.git 5fd6d4d8cfb211bfa17b06a7210c5d99a51d2ec0
           git -C be checkout --quiet --detach FETCH_HEAD
-          test "$(git -C be rev-parse HEAD)" = 4fb5d13f62233f7fd644f478536598883472b6f5
-          test "$(git -C be rev-parse HEAD^{tree})" = b9d2036fa09c073df73912710fe8d5d2a0045d93
-          test "$(git -C be rev-parse HEAD^1)" = addd841ae18c34ca5a6732645ca3f94059f02b54
-          test "$(git -C be rev-parse HEAD^1^{tree})" = f50ce64d4f0a937e089b48ffacb8e31bf402b046
+          test "$(git -C be rev-parse HEAD)" = 5fd6d4d8cfb211bfa17b06a7210c5d99a51d2ec0
+          test "$(git -C be rev-parse HEAD^{tree})" = 6cf6f4accb6e921d8ff7faa070f75b6edaca4441
+          test "$(git -C be rev-parse HEAD~3)" = addd841ae18c34ca5a6732645ca3f94059f02b54
+          test "$(git -C be rev-parse HEAD~3^{tree})" = f50ce64d4f0a937e089b48ffacb8e31bf402b046
+          git init --quiet platform
+          git -C platform -c credential.helper= fetch --no-tags --depth=2 https://github.com/ranikun-labs/platform-services.git ce8fd8ea677e6291bba671da71ced4b95c13defc
+          git -C platform checkout --quiet --detach FETCH_HEAD
+          test "$(git -C platform rev-parse HEAD)" = ce8fd8ea677e6291bba671da71ced4b95c13defc
+          test "$(git -C platform rev-parse HEAD^{tree})" = 0265b6c1b30af42f8854090262c4bb62ab063053
+          test "$(git -C platform rev-parse HEAD^1)" = 1e35e286e5a84cc89f603b67cd813d2b8be9d906
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
@@ -42,39 +46,60 @@ jobs:
         with:
           version: 11.15.1
           package_json_file: be/fe/package.json
-      - name: Install browser dependencies
-        working-directory: be/fe
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium
-      - name: Run isolated synthetic matrix
-        working-directory: be
+      - name: Prepare synthetic dependencies
         shell: bash
         run: |
           set -euo pipefail
+          (cd be/fe && pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium)
+          cat > "$RUNNER_TEMP/synthetic-init.gradle" <<'GRADLE'
+          allprojects { app ->
+              if (app.name == 'app') {
+                  app.plugins.withId('java') {
+                      app.dependencies.add('testImplementation', 'org.springframework.ai:spring-ai-client-chat:2.0.1')
+                      app.dependencies.add('testImplementation', 'org.springframework.ai:spring-ai-openai:2.0.1')
+                  }
+              }
+          }
+          GRADLE
+          (cd platform/platform-core && ../gradlew -I "$RUNNER_TEMP/synthetic-init.gradle" :app:testClasses --no-daemon --console=plain)
+          (cd be && ./gradlew testClasses --no-daemon --console=plain)
+      - name: Run one synthetic Finance to Platform browser flow
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          export FINANCE_SYNTHETIC_MARKER_DIR="$RUNNER_TEMP/platform-markers"
+          mkdir -m 700 "$FINANCE_SYNTHETIC_MARKER_DIR"
+          export FINANCE_SYNTHETIC_EXTERNAL=true
           export FINANCE_BROWSER_READY_FILE="$RUNNER_TEMP/finance-ready"
           export FINANCE_BROWSER_DONE_FILE="$RUNNER_TEMP/finance-done"
-          export FINANCE_SHARED_AI_TEST_URL='http://127.0.0.1:33575'
-          export SHARED_AI_SPRING_AI_ENABLED=false
-          python3 synthetic-browser/fake.py > "$RUNNER_TEMP/fake.log" 2>&1 & fake_pid=$!
-          ./gradlew test --no-daemon --console=plain --tests '*FinanceBrowserSmokeServerTest' > "$RUNNER_TEMP/be.log" 2>&1 & be_pid=$!
-          cleanup() { touch "$FINANCE_BROWSER_DONE_FILE"; kill "$fake_pid" "${fe_pid:-$fake_pid}" 2>/dev/null || true; }
+          export FINANCE_BROWSER_RESULT_FILE="$RUNNER_TEMP/browser-result"
+          export FINANCE_PLATFORM_RESULT_FILE="$FINANCE_SYNTHETIC_MARKER_DIR/metadata"
+          cleanup() { touch "$FINANCE_BROWSER_DONE_FILE" "$FINANCE_SYNTHETIC_MARKER_DIR/done"; for pid in "${fe_pid:-}" "${be_pid:-}" "${platform_pid:-}"; do if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; fi; done; }
           trap cleanup EXIT
-          for i in $(seq 1 240); do test -s "$FINANCE_BROWSER_READY_FILE" && break; kill -0 "$be_pid" || { tail -80 "$RUNNER_TEMP/be.log"; exit 1; }; sleep 2; done
+          (cd platform/platform-core && ../gradlew -I "$RUNNER_TEMP/synthetic-init.gradle" :app:test --tests com.ranikunlabs.platform.core.FinanceExternalSyntheticGatewayTest --no-daemon --console=plain) > "$RUNNER_TEMP/platform.log" 2>&1 & platform_pid=$!
+          for i in $(seq 1 120); do test -s "$FINANCE_SYNTHETIC_MARKER_DIR/ready" && break; kill -0 "$platform_pid" || { echo 'Platform synthetic runner failed before ready'; exit 1; }; sleep 1; done
+          test -s "$FINANCE_SYNTHETIC_MARKER_DIR/ready"
+          export FINANCE_SHARED_AI_TEST_URL="$(cat "$FINANCE_SYNTHETIC_MARKER_DIR/ready")"
+          export SHARED_AI_SPRING_AI_ENABLED=false
+          (cd be && ./gradlew test --no-daemon --console=plain --tests '*FinanceBrowserSmokeServerTest') > "$RUNNER_TEMP/be.log" 2>&1 & be_pid=$!
+          for i in $(seq 1 100); do test -s "$FINANCE_BROWSER_READY_FILE" && break; kill -0 "$be_pid" || { echo 'Finance synthetic runner failed before ready'; exit 1; }; sleep 1; done
           test -s "$FINANCE_BROWSER_READY_FILE"
           export FINANCE_API_PROXY_TARGET="$(cat "$FINANCE_BROWSER_READY_FILE")"
           export VITE_LOCAL_GENERAL_ANALYSIS=true
           export VITE_LOCAL_GENERAL_ANALYSIS_HTTP_SMOKE=true
-          (cd fe && pnpm dev --host 127.0.0.1 --port 4478 --strictPort) > "$RUNNER_TEMP/fe.log" 2>&1 & fe_pid=$!
-          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:4478/app >/dev/null && break; sleep 1; done
-          cp synthetic-browser/matrix.mjs fe/matrix.mjs
-          (cd fe && node matrix.mjs)
-          touch "$FINANCE_BROWSER_DONE_FILE"
+          (cd be/fe && pnpm dev --host 127.0.0.1 --port 4478 --strictPort) > "$RUNNER_TEMP/fe.log" 2>&1 & fe_pid=$!
+          for i in $(seq 1 45); do curl -fsS http://127.0.0.1:4478/app >/dev/null && break; kill -0 "$fe_pid" || exit 1; sleep 1; done
+          cp be/synthetic-browser/platform-matrix.mjs be/fe/platform-matrix.mjs
+          (cd be/fe && node platform-matrix.mjs)
+          touch "$FINANCE_BROWSER_DONE_FILE" "$FINANCE_SYNTHETIC_MARKER_DIR/done"
           wait "$be_pid"
+          wait "$platform_pid"
+          node be/synthetic-browser/platform-compare.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: finance-synthetic-browser-screens
+          name: finance-platform-synthetic-browser-screen
           path: be/fe/screens/*.png
           if-no-files-found: ignore
           retention-days: 7
