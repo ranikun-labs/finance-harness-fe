@@ -8,7 +8,7 @@ import type { DecisionContextSnapshot } from '@/mocks/decisionContext';
 import { BREAKPOINTS } from '@/constants/layout';
 import { useTranslation } from '@/i18n/I18nContext';
 import { useMediaQuery } from '@/lib/useMediaQuery';
-import { formatJournalInstant } from '@/lib/date';
+import { formatJournalInstant, formatLocalizedDate } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import { localize, type LocalizedText } from '@/mocks/reviewResult';
 
@@ -215,7 +215,9 @@ export function DecisionContextCapturePanel({
                         </span>
                         <span className="text-muted-foreground block text-xs leading-5">
                           <LocalizedTextBlock text={evidence.source} locale={locale} /> ·{' '}
-                          {evidence.asOf}
+                          {locale === 'ko'
+                            ? formatLocalizedDate(evidence.asOf, 'ko')
+                            : evidence.asOf}
                         </span>
                       </span>
                     }
@@ -302,7 +304,8 @@ export function DecisionContextSnapshotView({ context }: { context: DecisionCont
                     <LocalizedTextBlock text={evidence.claim} locale={locale} />
                   </p>
                   <p className="type-meta text-text-secondary mt-1">
-                    <LocalizedTextBlock text={evidence.source} locale={locale} /> · {evidence.asOf}
+                    <LocalizedTextBlock text={evidence.source} locale={locale} /> ·{' '}
+                    {locale === 'ko' ? formatLocalizedDate(evidence.asOf, 'ko') : evidence.asOf}
                   </p>
                 </li>
               ))}

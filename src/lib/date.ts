@@ -71,11 +71,10 @@ function briefKo(values: Record<string, string>, referenceYear: string, withTime
   return withTime ? `${base} ${values.hour}:${values.minute}` : base;
 }
 
-function parseDateOnly(dateOnly: string): Date {
+/** `YYYY-MM-DD`를 local Date로 옮긴다. 형식이 틀리거나 달력에 없는 날짜(2/30)면 null. */
+function parseDateOnly(dateOnly: string): Date | null {
   const match = ISO_DATE_ONLY.exec(dateOnly);
-  if (!match) {
-    throw new Error(`formatLocalizedDate: "${dateOnly}"는 "YYYY-MM-DD" 형식이 아닙니다.`);
-  }
+  if (!match) return null;
   const [, yearStr, monthStr, dayStr] = match;
   const year = Number(yearStr);
   const month = Number(monthStr);
@@ -85,27 +84,40 @@ function parseDateOnly(dateOnly: string): Date {
     localDate.getFullYear() === year &&
     localDate.getMonth() === month - 1 &&
     localDate.getDate() === day;
-  if (!isSameCalendarDate) {
-    throw new Error(`formatLocalizedDate: "${dateOnly}"는 "YYYY-MM-DD" 형식이 아닙니다.`);
-  }
-  return localDate;
+  return isSameCalendarDate ? localDate : null;
 }
 
-/** LocalDateTime을 시간대 변환 없이 UTC surrogate Date로 옮긴다. 원본 시간대는 값으로만 검증한다. */
-function wallClockSurrogate(occurredAt: string, timeZone: string): Date {
-  const match = JOURNAL_LOCAL_DATE_TIME.exec(occurredAt);
-  if (!match) {
-    throw new Error(`formatJournalOccurredAt: "${occurredAt}"는 LocalDateTime 형식이 아닙니다.`);
+/** 시간대 이름이 IANA로 유효한지 확인한다. */
+function isValidTimeZone(timeZone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone }).format();
+    return true;
+  } catch {
+    return false;
   }
+}
+
+/**
+ * LocalDateTime을 시간대 변환 없이 UTC surrogate Date로 옮긴다. 원본 시간대는 값으로만 검증한다.
+ * 형식이 틀리거나, 달력에 없는 날짜·시각(2/30, 25:00)이거나, 시간대가 유효하지 않으면 null이다.
+ */
+function wallClockSurrogate(occurredAt: string, timeZone: string): Date | null {
+  const match = JOURNAL_LOCAL_DATE_TIME.exec(occurredAt);
+  if (!match) return null;
   const [, year, month, day, hour, minute, second, millisecond] = match;
   const surrogate = new Date(0);
   surrogate.setUTCFullYear(Number(year), Number(month) - 1, Number(day));
   surrogate.setUTCHours(Number(hour), Number(minute), Number(second), Number(millisecond));
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone }).format();
-  } catch {
-    throw new Error(`formatJournalOccurredAt: invalid IANA timeZone "${timeZone}".`);
-  }
+  // setUTC*는 없는 날짜를 다음 달로 넘기므로, 되읽은 값이 입력과 같은지로 달력 유효성을 확인한다.
+  const roundTrips =
+    surrogate.getUTCFullYear() === Number(year) &&
+    surrogate.getUTCMonth() === Number(month) - 1 &&
+    surrogate.getUTCDate() === Number(day) &&
+    surrogate.getUTCHours() === Number(hour) &&
+    surrogate.getUTCMinutes() === Number(minute) &&
+    surrogate.getUTCSeconds() === Number(second) &&
+    surrogate.getUTCMilliseconds() === Number(millisecond);
+  if (!roundTrips || !isValidTimeZone(timeZone)) return null;
   return surrogate;
 }
 
@@ -115,14 +127,22 @@ function wallClockSurrogate(occurredAt: string, timeZone: string): Date {
  * 음수 timezone에서 실제보다 하루 전날로 표시될 수 있기 때문이다 — 대신 연·월·일을
  * 분해해 local Date를 만들고, `Intl.DateTimeFormat`도 기본적으로 local timezone
  * 기준으로 포맷하므로 두 값이 항상 같은 달력 날짜를 가리킨다.
+ * 해석할 수 없는 값(형식 오류·없는 날짜)은 예외 없이 원문을 돌려준다.
  */
 export function formatLocalizedDate(dateOnly: string, locale: Locale): string {
-  return new Intl.DateTimeFormat(locale, DATE_PARTS).format(parseDateOnly(dateOnly));
+  const date = parseDateOnly(dateOnly);
+  if (!date) return dateOnly;
+  try {
+    return new Intl.DateTimeFormat(locale, DATE_PARTS).format(date);
+  } catch {
+    return dateOnly;
+  }
 }
 
 /**
  * 기본형 날짜(ko `12월 3일 (목)`, 기준 연도와 다르면 `2025년 12월 3일 (수)`). en은 정밀형과 같다.
- * `referenceDate`는 "올해" 판단 기준이다(테스트용 주입). 기본은 지금이다.
+ * "올해" 판단은 날짜에 시간대가 없으므로 서비스 기본 시간대 기준이다. `referenceDate`는 테스트용 주입이다.
+ * 해석할 수 없는 값은 원문을 돌려준다.
  */
 export function formatLocalizedDateBrief(
   dateOnly: string,
@@ -130,17 +150,22 @@ export function formatLocalizedDateBrief(
   referenceDate: Date = new Date(),
 ): string {
   const date = parseDateOnly(dateOnly);
+  if (!date) return dateOnly;
   if (locale !== 'ko') return formatLocalizedDate(dateOnly, locale);
-  const values = readParts(
-    new Intl.DateTimeFormat('ko-KR', {
-      ...BRIEF_KO_PARTS,
-      hour: undefined,
-      minute: undefined,
-      hourCycle: undefined,
-    }),
-    date,
-  );
-  return briefKo(values, String(referenceDate.getFullYear()), false);
+  try {
+    const values = readParts(
+      new Intl.DateTimeFormat('ko-KR', {
+        ...BRIEF_KO_PARTS,
+        hour: undefined,
+        minute: undefined,
+        hourCycle: undefined,
+      }),
+      date,
+    );
+    return briefKo(values, yearIn(DEFAULT_DISPLAY_TIME_ZONE, referenceDate), false);
+  } catch {
+    return dateOnly;
+  }
 }
 
 /**
@@ -153,11 +178,16 @@ export function formatJournalOccurredAt(
   locale: Locale,
 ): string {
   const surrogate = wallClockSurrogate(occurredAt, timeZone);
-  return new Intl.DateTimeFormat(locale, {
-    ...DATE_TIME_PARTS,
-    ...hourCycleOptions(locale),
-    timeZone: 'UTC',
-  }).format(surrogate);
+  if (!surrogate) return occurredAt;
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      ...DATE_TIME_PARTS,
+      ...hourCycleOptions(locale),
+      timeZone: 'UTC',
+    }).format(surrogate);
+  } catch {
+    return occurredAt;
+  }
 }
 
 /** 기본형 기록 시점(벽시계 그대로). 연도 판단은 기록의 시간대 기준 "올해"로 한다. */
@@ -168,12 +198,17 @@ export function formatJournalOccurredAtBrief(
   referenceDate: Date = new Date(),
 ): string {
   const surrogate = wallClockSurrogate(occurredAt, timeZone);
+  if (!surrogate) return occurredAt;
   if (locale !== 'ko') return formatJournalOccurredAt(occurredAt, timeZone, locale);
-  const values = readParts(
-    new Intl.DateTimeFormat('ko-KR', { ...BRIEF_KO_PARTS, timeZone: 'UTC' }),
-    surrogate,
-  );
-  return briefKo(values, yearIn(timeZone, referenceDate), true);
+  try {
+    const values = readParts(
+      new Intl.DateTimeFormat('ko-KR', { ...BRIEF_KO_PARTS, timeZone: 'UTC' }),
+      surrogate,
+    );
+    return briefKo(values, yearIn(timeZone, referenceDate), true);
+  } catch {
+    return occurredAt;
+  }
 }
 
 /**

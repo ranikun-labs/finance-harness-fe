@@ -62,17 +62,18 @@ describe('formatLocalizedDate', () => {
     });
   });
 
-  it('throws on a malformed date-only string', () => {
-    expect(() => formatLocalizedDate('2026/07/20', 'ko')).toThrow();
-    expect(() => formatLocalizedDate('not-a-date', 'ko')).toThrow();
+  it('returns the raw value instead of throwing on a malformed date-only string', () => {
+    expect(formatLocalizedDate('2026/07/20', 'ko')).toBe('2026/07/20');
+    expect(formatLocalizedDate('not-a-date', 'ko')).toBe('not-a-date');
+    expect(formatLocalizedDateBrief('not-a-date', 'ko')).toBe('not-a-date');
   });
 
   it.each([
     ['2024-02-29', 'leap year Feb 29'],
     ['2026-02-28', 'non-leap year Feb 28'],
     ['2026-01-31', '31-day month'],
-  ])('accepts the valid calendar date %s (%s)', (dateOnly) => {
-    expect(() => formatLocalizedDate(dateOnly, 'ko')).not.toThrow();
+  ])('formats the valid calendar date %s (%s)', (dateOnly) => {
+    expect(formatLocalizedDate(dateOnly, 'ko')).not.toBe(dateOnly);
   });
 
   it.each([
@@ -83,12 +84,10 @@ describe('formatLocalizedDate', () => {
     ['2026-13-01', 'month 13 is invalid'],
     ['2026-00-10', 'month 00 is invalid'],
     ['2026-01-00', 'day 00 is invalid'],
-  ])(
-    'rejects the calendar-invalid date %s (%s) instead of silently rolling it over',
-    (dateOnly) => {
-      expect(() => formatLocalizedDate(dateOnly, 'ko')).toThrow();
-    },
-  );
+  ])('returns the raw %s (%s) instead of rolling it over or throwing', (dateOnly) => {
+    expect(formatLocalizedDate(dateOnly, 'ko')).toBe(dateOnly);
+    expect(formatLocalizedDateBrief(dateOnly, 'ko')).toBe(dateOnly);
+  });
 });
 
 describe('formatJournalOccurredAt', () => {
@@ -99,8 +98,43 @@ describe('formatJournalOccurredAt', () => {
     expect(formatted).toContain('02:30 PM');
   });
 
-  it('rejects a timestamp carrying an offset or Z', () => {
-    expect(() => formatJournalOccurredAt('2026-08-12T14:30:15.123Z', 'Asia/Seoul', 'ko')).toThrow();
+  it('returns the raw value for a timestamp carrying an offset or Z', () => {
+    expect(formatJournalOccurredAt('2026-08-12T14:30:15.123Z', 'Asia/Seoul', 'ko')).toBe(
+      '2026-08-12T14:30:15.123Z',
+    );
+  });
+
+  it('returns the raw value for a calendar-invalid wall-clock date instead of rolling it over', () => {
+    // 2/30은 3/2로 넘기지 않고 원문을 보인다. 25시도 마찬가지다.
+    expect(formatJournalOccurredAt('2026-02-30T10:00:00.000', 'Asia/Seoul', 'ko')).toBe(
+      '2026-02-30T10:00:00.000',
+    );
+    expect(formatJournalOccurredAt('2026-08-12T25:00:00.000', 'Asia/Seoul', 'ko')).toBe(
+      '2026-08-12T25:00:00.000',
+    );
+    expect(formatJournalOccurredAtBrief('2026-02-30T10:00:00.000', 'Asia/Seoul', 'ko')).toBe(
+      '2026-02-30T10:00:00.000',
+    );
+  });
+
+  it('returns the raw value for an invalid IANA time zone instead of throwing', () => {
+    expect(formatJournalOccurredAt('2026-08-12T14:30:00.000', 'Not/AZone', 'ko')).toBe(
+      '2026-08-12T14:30:00.000',
+    );
+    expect(formatJournalOccurredAtBrief('2026-08-12T14:30:00.000', 'Not/AZone', 'ko')).toBe(
+      '2026-08-12T14:30:00.000',
+    );
+    expect(formatJournalInstantBrief('2026-08-12T05:31:02.123Z', 'Not/AZone', 'ko')).toBe(
+      '2026-08-12T05:31:02.123Z',
+    );
+  });
+
+  it('uses the service default zone for the year of a date-only brief value', () => {
+    // 2026-12-31 15:30 UTC는 서울에서 2027-01-01이다. 날짜만 있는 값의 기준 연도는 서비스 기본 시간대다.
+    // 서울 기준 기준 연도는 2027이므로 값(2026)과 다르다 -> 연도를 붙인다. 뉴욕 기준(2026)이었다면 붙지 않았다.
+    expect(formatLocalizedDateBrief('2026-12-31', 'ko', new Date('2026-12-31T15:30:00Z'))).toBe(
+      '2026년 12월 31일 (목)',
+    );
   });
 });
 
