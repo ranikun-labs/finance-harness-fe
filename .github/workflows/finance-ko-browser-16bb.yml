@@ -64,6 +64,7 @@ jobs:
           test -s "$FINANCE_BROWSER_READY_FILE"
           export FINANCE_API_PROXY_TARGET="$(cat "$FINANCE_BROWSER_READY_FILE")"
           export VITE_LOCAL_GENERAL_ANALYSIS=true
+          export VITE_LOCAL_GENERAL_ANALYSIS_HTTP_SMOKE=true
           (cd fe && pnpm dev --host 127.0.0.1 --port 4478 --strictPort) > "$RUNNER_TEMP/fe.log" 2>&1 & fe_pid=$!
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:4478/app >/dev/null && break; sleep 1; done
           cp synthetic-browser/matrix.mjs fe/matrix.mjs
