@@ -378,16 +378,21 @@
 @media (min-width: 1024px) and (orientation: landscape), (min-width: 1280px) {
   .journal-workspace-host {
     max-width: none;
+    height: 100%;
   }
 
   .journal-workspace-main {
     overflow: hidden;
   }
 
+  /* 원인: 그리드 높이가 definite가 아니면(min-height만 있으면) 행이 내용 높이로 늘어나 pane의
+   * overflow-y:auto가 발동하지 않고, main(overflow:hidden)이 긴 상세를 잘라낸다. 높이를 main에 고정한다. */
   .journal-workspace {
     display: grid;
     grid-template-columns: minmax(300px, 0.38fr) minmax(0, 1fr);
-    min-height: 100%;
+    grid-template-rows: minmax(0, 1fr);
+    height: 100%;
+    min-height: 0;
   }
 
   .journal-workspace-list-pane,

@@ -187,7 +187,7 @@ describe('explicit own Journal lifecycle', () => {
     fireEvent.click(await screen.findByRole('button', { name: '직접 복원' }));
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
     expect(JSON.parse(fetch.mock.calls[1]?.[1].body)).toEqual({ expectedRevision: 1 });
-    await screen.findByText('삭제한 기록이 없습니다.');
+    await screen.findByText('삭제한 기록이 없어요.');
     ui.unmount();
   });
   it('attaches bearer only to exact new lifecycle paths and blocks extra methods', async () => {
@@ -243,7 +243,7 @@ describe('explicit own Journal lifecycle', () => {
     expect(blocked).toBe(true);
     expect(toggle).not.toBeDisabled();
     expect(screen.getByRole('button', { name: '최신 기록 다시 읽기' })).not.toBeDisabled();
-    await screen.findByText('삭제한 기록이 없습니다.');
+    await screen.findByText('삭제한 기록이 없어요.');
     fireEvent.click(toggle);
     expect(screen.queryByRole('button', { name: '직접 복원' })).not.toBeInTheDocument();
     ui.unmount();
