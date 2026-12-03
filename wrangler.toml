@@ -21,8 +21,9 @@ run_worker_first = true
 # Missing or malformed PUBLIC_ORIGIN causes every /api request to fail closed.
 
 [vars]
-# Optional. Upstream timeout in ms (whole number, 1-60000). Unset or "10000" is the default.
-UPSTREAM_TIMEOUT_MS = "10000"
+# Upstream timeout in ms (whole number, 1-60000). Set to 30 s so a DEV cold wake (Worker -> Gateway -> Core) is not cut at 10 s.
+# The code default in worker/src/dev-edge.ts stays 10000 when unset.
+UPSTREAM_TIMEOUT_MS = "30000"
 # Wake target for this Worker. WAKE_URL and WAKE_HMAC_SECRET are Worker secrets (wrangler secret put), never committed.
 WAKE_SERVICE = "finance"
 
