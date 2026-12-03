@@ -142,7 +142,16 @@ describe('HttpJournalCreatePort', () => {
     ).rejects.toMatchObject({ code, message: code });
   });
 
-  it.each([401, 403, 422, 429, 500])(
+  it('maps HTTP 5xx to save_unconfirmed because the commit may have happened', async () => {
+    const fetchMock = vi.fn<JournalFetch>();
+    fetchMock.mockResolvedValue(responseWithJson(500, { error: 'backend detail' }));
+
+    await expect(
+      createPort(fetchMock).create(createInvestmentCommand(), IDEMPOTENCY_KEY),
+    ).rejects.toThrow('save_unconfirmed');
+  });
+
+  it.each([401, 403, 404, 410, 422, 429])(
     'maps HTTP %i to create_failed without exposing backend details',
     async (status) => {
       const fetchMock = vi.fn<JournalFetch>();

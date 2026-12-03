@@ -1,5 +1,40 @@
 import type { JournalCreateErrorCode } from '@/features/journal-new/model/journalCreatePort';
 
+/**
+ * 저장 실패 문구 키. 4xx 거절만 "저장되지 않음"을 말하고, 5xx·네트워크·응답 해석 실패는 결과 불명확으로 보인다.
+ * 테스트 제출 흐름은 저장을 말하지 않으므로 `failed`를 쓴다.
+ */
+export function submitFailureCopyKey(
+  error: JournalCreateErrorCode,
+  mode: 'test' | 'production',
+):
+  | 'app.journalNew.form.invalidResult'
+  | 'app.journalNew.form.invalidRequest'
+  | 'app.journalNew.form.idempotencyConflict'
+  | 'app.journalNew.form.networkError'
+  | 'app.journalNew.form.saveUnconfirmed'
+  | 'app.journalNew.form.saveFailed'
+  | 'app.journalNew.form.failed' {
+  switch (error) {
+    case 'invalid_result':
+      return 'app.journalNew.form.invalidResult';
+    case 'invalid_request':
+      return 'app.journalNew.form.invalidRequest';
+    case 'idempotency_conflict':
+      return 'app.journalNew.form.idempotencyConflict';
+    case 'network_error':
+      return 'app.journalNew.form.networkError';
+    case 'save_unconfirmed':
+      return mode === 'production'
+        ? 'app.journalNew.form.saveUnconfirmed'
+        : 'app.journalNew.form.failed';
+    case 'create_failed':
+      return mode === 'production'
+        ? 'app.journalNew.form.saveFailed'
+        : 'app.journalNew.form.failed';
+  }
+}
+
 export type JournalSubmitState =
   | { status: 'idle' }
   | { status: 'submitting' }

@@ -24,6 +24,7 @@ export const ko: Messages = {
     conflict:
       '다른 기기에서 기록이 변경되어 저장하지 않았어요. 최신 기록을 다시 읽은 뒤 수정해 주세요.',
     failed: '저장 결과를 확인하지 못했어요. 다시 시도하기 전에 기록을 다시 읽어 주세요.',
+    lifecycleFailed: '결과를 확인하지 못했어요. 다시 시도해 주세요.',
     notice: '수정한 내용은 새 검토가 필요해요. 기존 문맥과 복기 기록은 변경하지 않아요.',
   },
   common: {
@@ -443,6 +444,8 @@ export const ko: Messages = {
         saving: '저장 중',
         failed: '테스트 제출에 실패했어요. 입력을 확인한 뒤 다시 시도해 주세요.',
         saveFailed: '기록을 저장하지 못했어요. 입력을 확인한 뒤 다시 시도해 주세요.',
+        saveUnconfirmed:
+          '기록이 저장됐는지 확인하지 못했어요. 같은 제출을 다시 시도해 주세요. 입력한 내용은 그대로 남아 있어요.',
         invalidResult: '저장 응답을 확인할 수 없어요. 같은 제출을 다시 시도해 주세요.',
         invalidRequest: '요청 형식이 올바르지 않아요. 입력을 수정한 뒤 다시 제출해 주세요.',
         idempotencyConflict:
@@ -662,7 +665,8 @@ export const ko: Messages = {
         nextCheckPlaceholder: '예) 다음에는 확인 시점을 먼저 정한다.',
         save: '복기 저장',
         saving: '복기 저장 중',
-        saveError: '복기를 저장하지 못했어요. 작성한 내용은 그대로 남아 있어요.',
+        saveError:
+          '복기 저장 결과를 확인하지 못했어요. 다시 시도하기 전에 저장된 복기가 있는지 먼저 확인해 주세요. 작성한 내용은 그대로 남아 있어요.',
         retry: '다시 시도',
         savedHeading: '복기가 저장됐어요',
         savedNotice: '오늘 시점의 별도 복기 기록으로 남았어요.',

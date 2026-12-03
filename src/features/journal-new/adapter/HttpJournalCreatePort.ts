@@ -60,6 +60,10 @@ export class HttpJournalCreatePort implements JournalCreatePort {
       if (response.status === 409) {
         throw new JournalCreatePortError('idempotency_conflict');
       }
+      // 4xx 거절만 "저장되지 않음"을 확정할 수 있다. 5xx는 커밋이 끝났는데 응답만 실패했을 수 있어 결과 불명확이다.
+      if (response.status >= 500) {
+        throw new JournalCreatePortError('save_unconfirmed');
+      }
       throw new JournalCreatePortError('create_failed');
     }
 

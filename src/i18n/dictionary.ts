@@ -32,6 +32,7 @@ export interface Messages {
     reload: string;
     conflict: string;
     failed: string;
+    lifecycleFailed: string;
     notice: string;
   };
   common: {
@@ -312,6 +313,7 @@ export interface Messages {
         saving: string;
         failed: string;
         saveFailed: string;
+        saveUnconfirmed: string;
         invalidResult: string;
         invalidRequest: string;
         idempotencyConflict: string;
