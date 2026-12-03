@@ -103,7 +103,7 @@ export function JournalDeleteControl({
             </Button>
           }
         >
-          {t(error === 'conflict' ? 'journalEdit.conflict' : 'journalEdit.failed')}
+          {t(error === 'conflict' ? 'journalEdit.conflict' : 'journalEdit.lifecycleFailed')}
         </Notice>
       )}
     </>
@@ -206,7 +206,7 @@ export function DeletedJournalList() {
               {t('journalEdit.reload')}
             </Button>
           </div>
-          {error && <Notice tone="danger">{t('journalEdit.failed')}</Notice>}
+          {error && <Notice tone="danger">{t('journalEdit.lifecycleFailed')}</Notice>}
           {listing?.source === fetchImpl && (
             <>
               {listing.items.length === 0 && (

@@ -310,12 +310,13 @@ describe('AskPage / Structured Review Result', () => {
     expect(screen.queryByRole('button', { pressed: true })).not.toBeInTheDocument();
   });
 
-  it('shows the fact as-of date as YYYY.MM.DD while keeping the ISO value in dateTime', () => {
+  it('shows the ko fact as-of date in the precise form while keeping the ISO value in dateTime', () => {
     const { container } = renderPage(buildAppAskPath('기준일 표기'));
 
     const asOf = getReviewFixture().facts[0].asOf;
     const time = container.querySelector(`time[datetime="${asOf}"]`)!;
-    expect(time).toHaveTextContent(asOf.replaceAll('-', '.'));
+    const [y, m, d] = asOf.split('-');
+    expect(time).toHaveTextContent(`${y}. ${m}. ${d}.`);
   });
 
   it('keeps HTML-like input as text', () => {

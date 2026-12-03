@@ -37,6 +37,9 @@ export function SavedRetrospectives({
   const fetchImpl = fetchOverride ?? window.fetch;
   const { locale, t } = useTranslation();
   const korean = locale === 'ko';
+  const unconfirmedSaveMessage = korean
+    ? '저장됐는지 확인하지 못했어요. 입력을 유지했으니 같은 내용으로 다시 시도해 주세요.'
+    : 'Could not confirm whether it was saved. Your input is preserved; retry the same content.';
   const [items, setItems] = useState<Retrospective[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [load, setLoad] = useState<LoadState>('loading');
@@ -147,6 +150,9 @@ export function SavedRetrospectives({
               ? '기록이 변경되었거나 요청이 충돌했어요. 기록 상세에서 다시 확인해 주세요.'
               : 'The record changed or the request conflicted. Check the record again.',
           );
+        else if (response.status >= 500)
+          // 5xx는 커밋 뒤 응답만 실패했을 수 있어 저장 여부를 단정하지 않는다. 같은 키로 재시도한다.
+          setError(unconfirmedSaveMessage);
         else
           setError(
             korean
@@ -179,11 +185,8 @@ export function SavedRetrospectives({
       setLoad('loading');
       setRefresh((value) => value + 1);
     } catch {
-      setError(
-        korean
-          ? '저장하지 못했어요. 입력을 유지했으니 다시 시도해 주세요.'
-          : 'Could not save. Your input is preserved; try again.',
-      );
+      // 네트워크 실패·응답 해석 실패는 저장 결과가 불명확하다.
+      setError(unconfirmedSaveMessage);
     } finally {
       pendingRef.current = false;
       setSaving(false);

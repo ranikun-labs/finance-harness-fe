@@ -4,7 +4,7 @@ import { RecordTagBadge } from '@/components/common/RecordTagBadge';
 import { Card } from '@/components/ui/card';
 import { buildAppJournalDetailPath } from '@/constants/routes';
 import { useTranslation } from '@/i18n/I18nContext';
-import { formatLocalizedDate } from '@/lib/date';
+import { formatLocalizedDateBrief } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import type { JournalEntry } from '@/mocks/journalEntries';
 
@@ -42,7 +42,7 @@ export function JournalRecordCard({
             {entry.type === 'investment' && <RecordTagBadge kind="action" value={entry.action} />}
           </div>
           <span className="text-muted-foreground text-xs">
-            {formatLocalizedDate(entry.recordedAt, locale)}
+            {formatLocalizedDateBrief(entry.recordedAt, locale)}
           </span>
         </div>
         {!displayOnly && (

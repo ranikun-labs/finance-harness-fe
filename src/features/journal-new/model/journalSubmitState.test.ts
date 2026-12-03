@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   initialJournalSubmitState,
+  submitFailureCopyKey,
   journalSubmitReducer,
 } from '@/features/journal-new/model/journalSubmitState';
 
@@ -67,5 +68,36 @@ describe('journal submit state', () => {
       journalId: 'saved',
     });
     expect(journalSubmitReducer(succeeded, { type: 'newSubmission' })).toBe(succeeded);
+  });
+});
+
+describe('submitFailureCopyKey', () => {
+  it('uses the unconfirmed copy for 5xx in production, and the refusal copy only for 4xx', () => {
+    expect(submitFailureCopyKey('save_unconfirmed', 'production')).toBe(
+      'app.journalNew.form.saveUnconfirmed',
+    );
+    expect(submitFailureCopyKey('create_failed', 'production')).toBe(
+      'app.journalNew.form.saveFailed',
+    );
+  });
+
+  it('keeps the test flow from claiming a save in either case', () => {
+    expect(submitFailureCopyKey('save_unconfirmed', 'test')).toBe('app.journalNew.form.failed');
+    expect(submitFailureCopyKey('create_failed', 'test')).toBe('app.journalNew.form.failed');
+  });
+
+  it('keeps the existing copy for input, conflict, network, and invalid-result errors', () => {
+    expect(submitFailureCopyKey('invalid_result', 'production')).toBe(
+      'app.journalNew.form.invalidResult',
+    );
+    expect(submitFailureCopyKey('invalid_request', 'production')).toBe(
+      'app.journalNew.form.invalidRequest',
+    );
+    expect(submitFailureCopyKey('idempotency_conflict', 'production')).toBe(
+      'app.journalNew.form.idempotencyConflict',
+    );
+    expect(submitFailureCopyKey('network_error', 'production')).toBe(
+      'app.journalNew.form.networkError',
+    );
   });
 });

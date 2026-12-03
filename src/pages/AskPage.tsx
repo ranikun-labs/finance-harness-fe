@@ -13,7 +13,7 @@ import { AUTH_ROUTE_PATHS, APP_ROUTE_PATHS, buildAppJournalNewPath } from '@/con
 import { useAuthPresentation } from '@/features/auth/AuthPresentationContext';
 import type { AuthResumeIntent } from '@/features/auth/authPresentation';
 import { useTranslation } from '@/i18n/I18nContext';
-import { formatJournalInstant } from '@/lib/date';
+import { formatJournalInstant, formatLocalizedDate } from '@/lib/date';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { cn } from '@/lib/utils';
 import {
@@ -34,8 +34,9 @@ interface ReviewLocationState {
 }
 
 /** 기준일은 `YYYY.MM.DD`로 표시한다(ISO 문자열은 `dateTime` 속성에만 둔다). */
-function formatAsOfDate(value: string): string {
-  return value.replaceAll('-', '.');
+/** 출처 기준일: ko는 정밀형(연도 포함, `2026. 07. 31.`), 다른 locale은 기존 표기를 유지한다. */
+function formatAsOfDate(value: string, locale: 'ko' | 'en'): string {
+  return locale === 'ko' ? formatLocalizedDate(value, 'ko') : value.replaceAll('-', '.');
 }
 
 function LoadingReview({ question }: { question: string }) {
@@ -356,7 +357,7 @@ function StructuredReviewResult({
                   <div>
                     <dt className="font-semibold">{t('app.ask.structured.fact.asOfLabel')}</dt>
                     <dd>
-                      <time dateTime={fact.asOf}>{formatAsOfDate(fact.asOf)}</time>
+                      <time dateTime={fact.asOf}>{formatAsOfDate(fact.asOf, locale)}</time>
                     </dd>
                   </div>
                 </dl>

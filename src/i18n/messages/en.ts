@@ -19,6 +19,8 @@ export const en: Messages = {
     conflict:
       'This record changed on another device. Your changes were not saved. Reload before trying again.',
     failed: 'Changes could not be confirmed. Reload the record before retrying.',
+    lifecycleFailed:
+      'The delete or restore result could not be confirmed. Use "Reload latest record" to check the current state.',
     notice:
       'Changing a record requires a new review. Existing context and retrospective remain unchanged.',
   },
@@ -452,6 +454,8 @@ export const en: Messages = {
         saving: 'Saving entry',
         failed: 'The test submission failed. Check your input and try again.',
         saveFailed: 'The record could not be saved. Check your input and try again.',
+        saveUnconfirmed:
+          'Could not confirm whether the record was saved. Retry the same submission. Your input is still here.',
         invalidResult: 'The save response was unavailable. Retry the same submission.',
         invalidRequest: 'The request was invalid. Edit your entries and submit again.',
         idempotencyConflict:
@@ -676,7 +680,8 @@ export const en: Messages = {
         nextCheckPlaceholder: 'e.g. Set the next check date before making the decision.',
         save: 'Save retrospective',
         saving: 'Saving retrospective',
-        saveError: 'Retrospective could not be saved. Your writing is still here.',
+        saveError:
+          'The retrospective save result could not be confirmed. Check whether it was saved before retrying. Your writing is still here.',
         retry: 'Try again',
         savedHeading: 'Retrospective saved',
         savedNotice: 'It was saved as a separate record for today.',

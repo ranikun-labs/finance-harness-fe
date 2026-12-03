@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { RecordTagText } from '@/components/common/RecordTagText';
 import { buildAppJournalDetailPath } from '@/constants/routes';
 import { useTranslation } from '@/i18n/I18nContext';
-import { formatJournalOccurredAt } from '@/lib/date';
+import { formatJournalOccurredAtBrief } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import type { JournalListItemViewModel } from '@/features/journal-read/model/journalReadViewModel';
 
@@ -70,7 +70,7 @@ export function JournalSummaryRow({ entry, selected = false }: JournalSummaryRow
             </span>
             <MetaSeparator />
             <time dateTime={entry.occurredAt}>
-              {formatJournalOccurredAt(entry.occurredAt, entry.timeZone, locale)}
+              {formatJournalOccurredAtBrief(entry.occurredAt, entry.timeZone, locale)}
             </time>
           </span>
         </span>

@@ -775,7 +775,7 @@ describe('JournalNewPage', () => {
       target: { value: '근거를 적는다.' },
     });
     fireEvent.click(screen.getByRole('button', { name: '입력 확인' }));
-    expect(screen.getByRole('status')).toHaveTextContent('아직 저장되지 않았습니다');
+    expect(screen.getByRole('status')).toHaveTextContent('아직 저장되지 않았어요');
   });
 
   it('focuses the first action radio when action is the first invalid field', async () => {
@@ -891,7 +891,7 @@ describe('JournalNewPage', () => {
     fillInvestmentForm();
     fireEvent.click(screen.getByRole('button', { name: '입력 확인' }));
 
-    expect(screen.getByRole('status')).toHaveTextContent('아직 저장되지 않았습니다');
+    expect(screen.getByRole('status')).toHaveTextContent('아직 저장되지 않았어요');
     expect(screen.queryByText('테스트 흐름이며 저장되지 않습니다.')).not.toBeInTheDocument();
   });
 

@@ -5,7 +5,12 @@ export type JournalCreateResult = {
 };
 
 export type JournalCreateErrorCode =
-  'create_failed' | 'invalid_result' | 'invalid_request' | 'idempotency_conflict' | 'network_error';
+  | 'create_failed'
+  | 'save_unconfirmed'
+  | 'invalid_result'
+  | 'invalid_request'
+  | 'idempotency_conflict'
+  | 'network_error';
 
 export class JournalCreatePortError extends Error {
   constructor(readonly code: JournalCreateErrorCode) {

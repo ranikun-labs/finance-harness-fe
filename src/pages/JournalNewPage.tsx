@@ -29,6 +29,7 @@ import type {
 import {
   initialJournalSubmitState,
   journalSubmitReducer,
+  submitFailureCopyKey,
 } from '@/features/journal-new/model/journalSubmitState';
 import { resolveJournalType } from '@/features/journal-new/model/journalType';
 import type { AuthResumeIntent } from '@/features/auth/authPresentation';
@@ -454,19 +455,7 @@ export function JournalNewPage({ createPort, createMode = 'test', authAvailable 
           </p>
           {submitState.status === 'failed' && (
             <p role="alert" className="text-destructive mt-2 text-sm">
-              {submitState.error === 'invalid_result'
-                ? t('app.journalNew.form.invalidResult')
-                : submitState.error === 'invalid_request'
-                  ? t('app.journalNew.form.invalidRequest')
-                  : submitState.error === 'idempotency_conflict'
-                    ? t('app.journalNew.form.idempotencyConflict')
-                    : submitState.error === 'network_error'
-                      ? t('app.journalNew.form.networkError')
-                      : t(
-                          createMode === 'production'
-                            ? 'app.journalNew.form.saveFailed'
-                            : 'app.journalNew.form.failed',
-                        )}
+              {t(submitFailureCopyKey(submitState.error, createMode))}
             </p>
           )}
           {hasSubmission && submitState.status !== 'submitting' && (

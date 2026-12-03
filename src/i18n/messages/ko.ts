@@ -13,8 +13,8 @@ export const ko: Messages = {
       '일반 목록과 분석에서 숨깁니다. 복원을 위해 보관하며 물리적 파기가 아닙니다. 보관기간은 아직 정해지지 않았습니다.',
     deletedList: '삭제한 기록',
     restore: '직접 복원',
-    empty: '삭제한 기록이 없습니다.',
-    more: '최근 삭제 100건만 표시합니다. 추가 기록은 이 화면에서 아직 지원하지 않습니다.',
+    empty: '삭제한 기록이 없어요.',
+    more: '최근 삭제 100건만 표시해요. 추가 기록은 이 화면에서 아직 지원하지 않아요.',
   },
   journalEdit: {
     edit: '기록 수정',
@@ -22,9 +22,11 @@ export const ko: Messages = {
     cancel: '취소',
     reload: '최신 기록 다시 읽기',
     conflict:
-      '다른 기기에서 기록이 변경되어 저장하지 않았습니다. 최신 기록을 다시 읽은 뒤 수정하세요.',
-    failed: '저장 결과를 확인하지 못했습니다. 다시 시도하기 전에 기록을 다시 읽어 주세요.',
-    notice: '수정한 내용은 새 검토가 필요합니다. 기존 문맥과 복기 기록은 변경하지 않습니다.',
+      '다른 기기에서 기록이 변경되어 저장하지 않았어요. 최신 기록을 다시 읽은 뒤 수정해 주세요.',
+    failed: '저장 결과를 확인하지 못했어요. 다시 시도하기 전에 기록을 다시 읽어 주세요.',
+    lifecycleFailed:
+      '삭제·복구 결과를 확인하지 못했어요. ‘최신 기록 다시 읽기’로 현재 상태를 확인해 주세요.',
+    notice: '수정한 내용은 새 검토가 필요해요. 기존 문맥과 복기 기록은 변경하지 않아요.',
   },
   common: {
     appName: 'AI 투자 체크리스트',
@@ -66,15 +68,15 @@ export const ko: Messages = {
       heading: '계속하려면 로그인해 주세요',
       investmentHeading: '판단 기록을 작성하려면 로그인해 주세요',
       studyHeading: '학습 노트를 작성하려면 로그인해 주세요',
-      description: '처음 이용하는 경우 계정이 함께 만들어집니다.',
-      resumeDescription: '선택한 기록 화면으로 이어집니다.',
+      description: '처음 이용하는 경우 계정이 함께 만들어져요.',
+      resumeDescription: '선택한 기록 화면으로 이어져요.',
       providerAction: 'OAuth로 계속하기',
-      providerNeutralNotice: '사용할 인증 제공자는 아직 정해지지 않았습니다.',
+      providerNeutralNotice: '사용할 인증 제공자는 아직 정해지지 않았어요.',
       cancel: '검토 결과로 돌아가기',
       cancelEntry: '기록 유형 선택으로 돌아가기',
       cancelReviewStart: '검토 시작으로 돌아가기',
       loading: '로그인 정보를 확인하고 있어요',
-      failure: '로그인하지 못했습니다',
+      failure: '로그인하지 못했어요',
       failureDescription: '잠시 후 다시 시도하거나 검토 결과로 돌아갈 수 있어요.',
       directFailureDescription: '잠시 후 다시 시도하거나 이전 화면으로 돌아갈 수 있어요.',
       retry: '다시 시도',
@@ -82,7 +84,7 @@ export const ko: Messages = {
       resumeNotice: '검토 결과를 이어서 작성할 수 있어요.',
       redirecting: '로그인 화면으로 이동하고 있어요.',
       unavailable: '인증 연결을 기다리고 있어요.',
-      unavailableDescription: '현재 인증 연결이 준비되지 않아 다음 화면으로 이동하지 않습니다.',
+      unavailableDescription: '현재 인증 연결이 준비되지 않아 다음 화면으로 이동하지 않아요.',
       referenceNotice:
         '비운영 참조 로그인입니다. 선택된 합성 계정만 사용하세요. 신규 가입이나 운영 로그인이 아니며, 비밀번호 입력은 제출 즉시 지웁니다.',
       referenceUserId: '합성 계정 사용자 ID',
@@ -96,10 +98,10 @@ export const ko: Messages = {
       signupEmail: '이메일',
       signupPassword: '비밀번호 (10~72바이트, 영문과 숫자 포함)',
       signupAction: '계정 만들기',
-      signupDone: '가입 요청을 처리했습니다. 위 입력란에서 로그인해 주세요.',
-      signupExists: '이미 가입된 이메일입니다.',
+      signupDone: '가입 요청을 처리했어요. 위 입력란에서 로그인해 주세요.',
+      signupExists: '이미 가입된 이메일이에요.',
       signupInvalid: '이메일과 비밀번호 형식을 확인해 주세요.',
-      signupUnavailable: '지금은 계정을 만들 수 없습니다. 잠시 후 다시 시도해 주세요.',
+      signupUnavailable: '지금은 계정을 만들 수 없어요. 잠시 후 다시 시도해 주세요.',
     },
   },
   public: {
@@ -160,7 +162,7 @@ export const ko: Messages = {
         '검토는 매수·매도 추천이나 수익률 예측을 제공하지 않습니다. 확인하지 못한 내용은 모르는 것으로 남깁니다.',
       recentRecords: {
         heading: '최근 기록',
-        sampleNotice: '아래 기록은 내 기록이 아닌 예시입니다.',
+        sampleNotice: '아래 기록은 내 기록이 아닌 예시예요.',
         viewAll: '전체 기록 보기',
       },
       empty: {
@@ -228,19 +230,19 @@ export const ko: Messages = {
       loading: {
         eyebrow: '검토 중',
         title: '검토 결과를 정리하고 있어요',
-        description: '질문을 유지한 채 확인 항목과 근거를 나눠 정리합니다.',
+        description: '질문을 유지한 채 확인 항목과 근거를 나눠 정리해요.',
         steps: {
           question: '질문을 확인 항목으로 정리',
           evidence: '확인 가능한 근거 찾기',
           unknown: '모르는 것 표시',
         },
         provenance:
-          '확인 가능한 근거만 사실로 제시합니다. 확인하지 못한 것은 ‘모르는 것’으로 남겨 둡니다.',
+          '확인 가능한 근거만 사실로 제시해요. 확인하지 못한 것은 ‘모르는 것’으로 남겨 둬요.',
       },
       error: {
-        title: '검토를 완성하지 못했습니다',
+        title: '검토를 완성하지 못했어요',
         description:
-          '일부 근거를 확인하지 못한 것과는 다릅니다 — 검토 자체가 처리되지 못했습니다. 입력한 질문은 그대로 남아 있습니다.',
+          '일부 근거를 확인하지 못한 것과는 달라요 — 검토 자체가 처리되지 못했어요. 입력한 질문은 그대로 남아 있어요.',
         retry: '다시 시도',
         edit: '질문 수정',
       },
@@ -255,28 +257,28 @@ export const ko: Messages = {
         },
         fact: {
           heading: '사실 표시 예시',
-          helper: '각 사실에는 출처와 기준일을 함께 표시합니다.',
+          helper: '각 사실에는 출처와 기준일을 함께 표시해요.',
           sourceLabel: '출처',
           asOfLabel: '기준일',
         },
         inference: {
           heading: '해석',
-          helper: '사실이 아닌 추론입니다.',
+          helper: '사실이 아닌 추론이에요.',
           basisLabel: '근거로 삼은 사실',
         },
         unknown: {
           heading: '아직 모르는 것',
-          helper: '확인 불가 · 정보 부족 · 최신성 부족을 분리합니다.',
+          helper: '확인 불가 · 정보 부족 · 최신성 부족을 분리해요.',
         },
         generatedAt: '예시 생성 {{timestamp}}',
         reviewedAt: '예시 검토 {{timestamp}}',
         timestampsHeading: '생성 및 검토 시각',
         provenance:
           '이 결과는 화면 흐름 확인을 위한 예시 데이터입니다. 실제 질문 분석이나 투자 자문 결과가 아닙니다.',
-        partialTitle: '근거를 일부만 확인했습니다',
+        partialTitle: '근거를 일부만 확인했어요',
         partialDescription:
-          '확인되지 않은 내용은 사실로 승격하지 않았습니다. 필요한 경우 추론을 생략하고 모르는 것으로 남겼습니다.',
-        partialNarrow: '부분 결과는 오류가 아니라 정상적인 불완전 결과입니다.',
+          '확인되지 않은 내용은 사실로 승격하지 않았어요. 필요한 경우 추론을 생략하고 모르는 것으로 남겼어요.',
+        partialNarrow: '부분 결과는 오류가 아니라 정상적인 불완전 결과예요.',
       },
       recordQuestions: {
         heading: '기록 작성 때 참고할 질문',
@@ -364,7 +366,7 @@ export const ko: Messages = {
       endOfList: '모든 기록을 확인했어요.',
       loadMoreError: {
         title: '다음 기록을 불러오지 못했어요',
-        description: '현재까지 불러온 기록은 그대로 유지됩니다.',
+        description: '현재까지 불러온 기록은 그대로 유지돼요.',
         retry: '다시 시도',
       },
       subjects: {
@@ -389,15 +391,15 @@ export const ko: Messages = {
       entryChoice: {
         heading: '새 기록',
         authUnavailable: '기록을 남기려면 로그인이 필요하지만 현재 로그인 연결을 준비하고 있어요.',
-        authNotice: '기록을 선택하면 로그인 안내로 이동합니다.',
+        authNotice: '기록을 선택하면 로그인 안내로 이동해요.',
         prompt: '무엇을 남길까요?',
         investment: {
           title: '판단 기록',
-          description: '어떤 판단을 했고 왜 그렇게 생각했는지 기록합니다.',
+          description: '어떤 판단을 했고 왜 그렇게 생각했는지 기록해요.',
         },
         study: {
           title: '학습 노트',
-          description: '배운 내용과 더 확인할 질문을 정리합니다.',
+          description: '배운 내용과 더 확인할 질문을 정리해요.',
         },
       },
       typeChange: {
@@ -406,10 +408,10 @@ export const ko: Messages = {
       handoff: {
         originHeading: '검토에서 이어진 기록',
         originDescription:
-          '검토 결과를 참고해 내 기록을 작성합니다. 저장 전 자유롭게 수정하거나 지울 수 있어요.',
+          '검토 결과를 참고해 내 기록을 작성해요. 저장 전 자유롭게 수정하거나 지울 수 있어요.',
         questionLabel: '검토한 질문',
         learningDraftNotice:
-          '검토 결과에서 가져온 초안입니다. 저장하기 전에 자유롭게 수정하거나 지울 수 있습니다.',
+          '검토 결과에서 가져온 초안이에요. 저장하기 전에 자유롭게 수정하거나 지울 수 있어요.',
         returnToReview: '검토 결과로 돌아가기',
       },
       decisionContext: {
@@ -434,31 +436,33 @@ export const ko: Messages = {
       form: {
         optional: '선택',
         checkEntries: '입력 확인',
-        validUnsaved: '입력 형식을 확인했습니다. 아직 저장되지 않았습니다.',
-        testFlowNotice: '테스트 흐름이며 저장되지 않습니다.',
-        saveFlowNotice: '기록 저장을 선택하면 기록이 서버에 저장됩니다.',
+        validUnsaved: '입력 형식을 확인했어요. 아직 저장되지 않았어요.',
+        testFlowNotice: '테스트 흐름이며 저장되지 않아요.',
+        saveFlowNotice: '기록 저장을 선택하면 기록이 서버에 저장돼요.',
         submitTest: '테스트 제출',
         submitSave: '기록 저장',
         submitting: '테스트 제출 중',
         saving: '저장 중',
-        failed: '테스트 제출에 실패했습니다. 입력을 확인한 뒤 다시 시도하세요.',
-        saveFailed: '기록을 저장하지 못했습니다. 입력을 확인한 뒤 다시 시도하세요.',
-        invalidResult: '저장 응답을 확인할 수 없습니다. 같은 제출을 다시 시도하세요.',
-        invalidRequest: '요청 형식이 올바르지 않습니다. 입력을 수정한 뒤 다시 제출하세요.',
+        failed: '테스트 제출에 실패했어요. 입력을 확인한 뒤 다시 시도해 주세요.',
+        saveFailed: '기록을 저장하지 못했어요. 입력을 확인한 뒤 다시 시도해 주세요.',
+        saveUnconfirmed:
+          '기록이 저장됐는지 확인하지 못했어요. 같은 제출을 다시 시도해 주세요. 입력한 내용은 그대로 남아 있어요.',
+        invalidResult: '저장 응답을 확인할 수 없어요. 같은 제출을 다시 시도해 주세요.',
+        invalidRequest: '요청 형식이 올바르지 않아요. 입력을 수정한 뒤 다시 제출해 주세요.',
         idempotencyConflict:
-          '제출 키가 다른 요청에 사용되었습니다. 별도 기록을 만들려면 새 요청 시작을 선택하세요.',
-        networkError: '연결에 실패했습니다. 같은 제출을 다시 시도하면 안전하게 재요청합니다.',
+          '제출 키가 다른 요청에 사용됐어요. 별도 기록을 만들려면 새 요청 시작을 선택해 주세요.',
+        networkError: '연결에 실패했어요. 같은 제출을 다시 시도하면 안전하게 재요청해요.',
         newSubmissionConfirmTitle: '새 요청을 시작할까요?',
         newSubmissionKeep: '이전 요청 유지',
         newSubmission: '새 요청 시작',
         newSubmissionConfirm:
-          '이전 요청이 이미 저장되었을 수 있습니다. 새 요청으로 제출하면 같은 내용의 기록이 추가로 생성될 수 있습니다. 새 요청을 시작할까요?',
+          '이전 요청이 이미 저장됐을 수 있어요. 새 요청으로 제출하면 같은 내용의 기록이 추가로 생성될 수 있어요. 새 요청을 시작할까요?',
         retry: '다시 시도',
         validationSummary: '입력 내용을 확인해주세요.',
         validation: {
-          required: '필수 입력 항목입니다.',
-          maxLength: '허용된 글자 수를 초과했습니다.',
-          invalidChoice: '선택값이 올바르지 않습니다.',
+          required: '필수 입력 항목이에요.',
+          maxLength: '허용된 글자 수를 초과했어요.',
+          invalidChoice: '선택값이 올바르지 않아요.',
           invalidDatetime: '날짜와 시간을 확인해주세요.',
         },
         investment: {
@@ -469,7 +473,7 @@ export const ko: Messages = {
           },
           occurredAt: {
             label: '기록 시점',
-            helper: '시간대 변환 없이 입력한 현지 시각으로 기록합니다.',
+            helper: '시간대 변환 없이 입력한 현지 시각으로 기록해요.',
             now: '방금 전',
             change: '변경',
           },
@@ -486,7 +490,7 @@ export const ko: Messages = {
           },
           emotion: {
             label: '판단 당시 상태는 어땠나요? (선택)',
-            helper: '선택하지 않아도 됩니다. 당시 상태를 하나만 선택할 수 있어요.',
+            helper: '선택하지 않아도 돼요. 당시 상태를 하나만 선택할 수 있어요.',
             none: '선택 안 함',
           },
         },
@@ -498,7 +502,7 @@ export const ko: Messages = {
           },
           occurredAt: {
             label: '기록 시점',
-            helper: '시간대 변환 없이 입력한 현지 시각으로 기록합니다.',
+            helper: '시간대 변환 없이 입력한 현지 시각으로 기록해요.',
             now: '방금 전',
             change: '변경',
           },
@@ -512,7 +516,7 @@ export const ko: Messages = {
             label: '더 확인할 것',
             placeholder: '더 확인하고 싶은 질문을 적어보세요.',
             helper:
-              '질문은 최대 10개, 각 500자까지 입력할 수 있어요. 같은 질문도 입력 순서대로 남습니다.',
+              '질문은 최대 10개, 각 500자까지 입력할 수 있어요. 같은 질문도 입력 순서대로 남아요.',
             add: '질문 추가',
             remove: '질문 {{index}} 삭제',
             removeShort: '삭제',
@@ -552,7 +556,7 @@ export const ko: Messages = {
       study: {
         keyContentHeading: '핵심 정리',
         openQuestionsHeading: '더 확인할 것',
-        noOpenQuestions: '추가로 확인할 내용이 없습니다.',
+        noOpenQuestions: '추가로 확인할 내용이 없어요.',
         questionHeading: '원래 질문',
         summaryHeading: '정리한 내용',
         nextChecksHeading: '다음에 확인할 항목',
@@ -571,9 +575,9 @@ export const ko: Messages = {
         checked: '확인함',
         unchecked: '확인하지 않음',
         optionalEvidenceLabel: '참고로 표시한 확인된 사실',
-        noOptionalEvidence: '참고로 표시한 사실이 없습니다.',
+        noOptionalEvidence: '참고로 표시한 사실이 없어요.',
         immutableNotice:
-          '이 맥락은 검토 당시 상태를 참고용으로 보여 드려요. 이후 검토 결과나 체크리스트가 바뀌어도 갱신되지 않습니다.',
+          '이 맥락은 검토 당시 상태를 참고용으로 보여 드려요. 이후 검토 결과나 체크리스트가 바뀌어도 갱신되지 않아요.',
       },
       navigation: {
         review: 'AI와 복기하기',
@@ -645,27 +649,28 @@ export const ko: Messages = {
         originalHeading: '원본 저널',
         originalDetails: '당시 기록 자세히 보기',
         editorHeading: '새 복기 기록',
-        editorDescription: '원래 판단은 그대로 두고, 지금 시점의 배움을 별도 기록으로 남깁니다.',
+        editorDescription: '원래 판단은 그대로 두고, 지금 시점의 배움을 별도 기록으로 남겨요.',
         timestampLabel: '원본 작성 시각',
         bodyLabel: '지금 다시 보면, 무엇이 달라졌나요?',
-        bodyPrompt: '한 문장이면 충분합니다. 지금 알게 된 점이나 달라진 시선을 적어보세요.',
+        bodyPrompt: '한 문장이면 충분해요. 지금 알게 된 점이나 달라진 시선을 적어보세요.',
         bodyPlaceholder: '예) 실적 발표를 확인하고 보니 당시 우려가 과했는지 알 수 있었다.',
         outcomeHeading: '결과 관찰 (선택)',
-        outcomeDescription: '이후 실제로 무엇이 관찰됐는지 판단 품질과 분리해 기록합니다.',
+        outcomeDescription: '이후 실제로 무엇이 관찰됐는지 판단 품질과 분리해 기록해요.',
         outcomeLabel: '결과 관찰',
         outcomePlaceholder: '예) 30일 뒤 실적 발표는 예상에 부합했다.',
         qualityHeading: '판단 과정',
-        qualityDescription: '결과의 좋고 나쁨과 별개로, 당시 판단 과정을 돌아봅니다.',
+        qualityDescription: '결과의 좋고 나쁨과 별개로, 당시 판단 과정을 돌아봐요.',
         qualityLabel: '판단 과정에서 배운 점 (선택)',
         qualityPlaceholder: '예) 반대 근거를 먼저 확인했어야 했다.',
         nextCheckLabel: '다음에 확인할 것 (선택)',
         nextCheckPlaceholder: '예) 다음에는 확인 시점을 먼저 정한다.',
         save: '복기 저장',
         saving: '복기 저장 중',
-        saveError: '복기 저장에 실패했습니다. 작성한 내용은 그대로 남아 있습니다.',
+        saveError:
+          '복기 저장 결과를 확인하지 못했어요. 다시 시도하기 전에 저장된 복기가 있는지 먼저 확인해 주세요. 작성한 내용은 그대로 남아 있어요.',
         retry: '다시 시도',
-        savedHeading: '복기가 저장됐습니다',
-        savedNotice: '오늘 시점의 별도 복기 기록으로 남았습니다.',
+        savedHeading: '복기가 저장됐어요',
+        savedNotice: '오늘 시점의 별도 복기 기록으로 남았어요.',
         savedAtLabel: '복기 작성 시각',
         separateRecordNotice: '원본 저널의 행동·감정·근거·확인 맥락은 변경되지 않았습니다.',
         immutableNotice: '원본 저널은 참고용으로만 표시되며 수정할 수 없습니다.',
@@ -714,19 +719,19 @@ export const ko: Messages = {
         items: {
           questionContext: {
             title: '질문 맥락 정리',
-            description: '질문에서 스스로 확인할 관점을 정리합니다.',
+            description: '질문에서 스스로 확인할 관점을 정리해요.',
           },
           checklist: {
             title: '체크리스트',
-            description: '투자 전에 확인할 항목을 체크리스트로 만듭니다.',
+            description: '투자 전에 확인할 항목을 체크리스트로 만들어요.',
           },
           decisionRecord: {
             title: '판단 기록',
-            description: '그때의 판단과 이유를 기록으로 남깁니다.',
+            description: '그때의 판단과 이유를 기록으로 남겨요.',
           },
           review: {
             title: '사후 복기',
-            description: '시간이 지난 뒤 판단을 다시 돌아봅니다.',
+            description: '시간이 지난 뒤 판단을 다시 돌아봐요.',
           },
         },
       },
