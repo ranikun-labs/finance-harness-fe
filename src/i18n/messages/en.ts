@@ -19,7 +19,8 @@ export const en: Messages = {
     conflict:
       'This record changed on another device. Your changes were not saved. Reload before trying again.',
     failed: 'Changes could not be confirmed. Reload the record before retrying.',
-    lifecycleFailed: 'The result could not be confirmed. Try again.',
+    lifecycleFailed:
+      'The delete or restore result could not be confirmed. Use "Reload latest record" to check the current state.',
     notice:
       'Changing a record requires a new review. Existing context and retrospective remain unchanged.',
   },
