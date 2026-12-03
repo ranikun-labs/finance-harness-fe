@@ -98,7 +98,7 @@ describe('JournalDetailPage', () => {
       INVESTMENT_DETAIL.timeZone,
       'ko',
     );
-    expect(expectedInstant).toContain('02:31');
+    expect(expectedInstant).toContain('14:31');
     expect(screen.getAllByText(expectedInstant)).toHaveLength(2);
     expect(
       screen.queryByText(ko.app.journalDetail.investment.aiChecklistHeading),

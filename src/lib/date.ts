@@ -1,17 +1,31 @@
 import type { Locale } from '@/constants/routes';
 
 /**
- * 화면에 보이는 시각 표기 규칙은 이 파일 하나가 소유한다(규칙 문서: `docs/product-policy.md` "시각 표기").
+ * 화면에 보이는 날짜·시각 표기는 이 파일 하나가 소유한다(규칙 문서: `docs/product-policy.md` "시각 표기").
  *
- * - 날짜: 숫자 `YYYY. MM. DD.`(ko) / `MM/DD/YYYY`(en) — 월·일 항상 2자리.
- * - 시각: 날짜 뒤에 `HH:mm`(분까지, 초 없음). 시간 주기는 locale 기본(ko 오전/오후, en AM/PM).
- * - 시간대 이름(IANA·약어·오프셋)은 화면에 보이지 않는다(F1-05 공통 AC 5). 시간대는 값을 어느
- *   벽시계로 읽을지 정할 때만 쓴다.
- * - 저장 시각·도메인 값은 바꾸지 않는다. 원본 값은 호출부가 `<time dateTime>`에 둔다.
- * - 화면은 `Intl.DateTimeFormat`·`toLocale*`를 직접 부르지 않고 아래 함수만 쓴다.
+ * 형태는 두 가지이며, 고르는 기준은 제품이 아니라 상황이다.
+ * - 정밀형(기본 export): 나중에 정확히 대조하는 곳(기록·생성/수정 시점, 복기 저장 시각, 검토·맥락 시점).
+ *   ko `2026. 12. 03. 14:30`
+ * - 기본형(`…Brief`): 빨리 훑고 넘기는 곳(목록 행, 최근 활동). ko `12월 3일 (목) 14:30`.
+ *   올해가 아니면 연도를 붙인다: `2025년 12월 3일 (수) 14:30`.
+ *   날짜만 있는 값은 시각 없이 `12월 3일 (목)`.
+ *
+ * 공통: ko 시각은 두 형태 모두 24시간제 `HH:mm`이다. en 표기는 이번 결정 범위 밖이라 바꾸지 않는다
+ * (기본형도 en에서는 정밀형과 같다). 시간대 이름은 화면에 나오지 않는다.
+ * 저장 시각·도메인 값은 바꾸지 않는다. 원본 값은 호출부가 `<time dateTime>`에 둔다.
+ * 화면은 `Intl.DateTimeFormat`·`toLocale*`를 직접 부르지 않고 아래 함수만 쓴다.
  */
 const DATE_PARTS = { year: 'numeric', month: '2-digit', day: '2-digit' } as const;
 const DATE_TIME_PARTS = { ...DATE_PARTS, hour: '2-digit', minute: '2-digit' } as const;
+const BRIEF_KO_PARTS = {
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  weekday: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+} as const;
 
 /**
  * 서버 instant를 시간대 정보 없이 표시해야 하지만 소속 기록의 시간대가 없는 값(검토 결과·맥락 시점 등)의
@@ -35,14 +49,29 @@ export function getCurrentLocalDateTimeInput(date = new Date()): string {
   ].join('T');
 }
 
-/**
- * ISO date-only 문자열(`YYYY-MM-DD`)을 locale-aware 표시 문자열로 포맷한다.
- * `new Date(dateOnly)`를 직접 쓰지 않는 이유: 그 형태는 UTC 자정으로 해석되어
- * 음수 timezone에서 실제보다 하루 전날로 표시될 수 있기 때문이다 — 대신 연·월·일을
- * 분해해 local Date를 만들고, `Intl.DateTimeFormat`도 기본적으로 local timezone
- * 기준으로 포맷하므로 두 값이 항상 같은 달력 날짜를 가리킨다.
- */
-export function formatLocalizedDate(dateOnly: string, locale: Locale): string {
+/** ko는 24시간제를 명시한다. en은 locale 기본(AM/PM)을 그대로 둔다. */
+function hourCycleOptions(locale: Locale): Intl.DateTimeFormatOptions {
+  return locale === 'ko' ? { hourCycle: 'h23' } : {};
+}
+
+function readParts(formatter: Intl.DateTimeFormat, date: Date): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const part of formatter.formatToParts(date)) values[part.type] = part.value;
+  return values;
+}
+
+function yearIn(timeZone: string, date: Date): string {
+  return readParts(new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone }), date).year;
+}
+
+/** 기본형 ko 문자열. 기준 연도와 다르면 연도를 붙인다. */
+function briefKo(values: Record<string, string>, referenceYear: string, withTime: boolean): string {
+  const yearPrefix = values.year !== referenceYear ? `${values.year}년 ` : '';
+  const base = `${yearPrefix}${Number(values.month)}월 ${Number(values.day)}일 (${values.weekday})`;
+  return withTime ? `${base} ${values.hour}:${values.minute}` : base;
+}
+
+function parseDateOnly(dateOnly: string): Date {
   const match = ISO_DATE_ONLY.exec(dateOnly);
   if (!match) {
     throw new Error(`formatLocalizedDate: "${dateOnly}"는 "YYYY-MM-DD" 형식이 아닙니다.`);
@@ -59,19 +88,11 @@ export function formatLocalizedDate(dateOnly: string, locale: Locale): string {
   if (!isSameCalendarDate) {
     throw new Error(`formatLocalizedDate: "${dateOnly}"는 "YYYY-MM-DD" 형식이 아닙니다.`);
   }
-  return new Intl.DateTimeFormat(locale, DATE_PARTS).format(localDate);
+  return localDate;
 }
 
-/**
- * Formats the journal's original local wall-clock value without interpreting it as an
- * instant. A UTC surrogate is used only so Intl can localize the already-separated calendar
- * fields; the original `timeZone` remains a separate product value in the ViewModel.
- */
-export function formatJournalOccurredAt(
-  occurredAt: string,
-  timeZone: string,
-  locale: Locale,
-): string {
+/** LocalDateTime을 시간대 변환 없이 UTC surrogate Date로 옮긴다. 원본 시간대는 값으로만 검증한다. */
+function wallClockSurrogate(occurredAt: string, timeZone: string): Date {
   const match = JOURNAL_LOCAL_DATE_TIME.exec(occurredAt);
   if (!match) {
     throw new Error(`formatJournalOccurredAt: "${occurredAt}"는 LocalDateTime 형식이 아닙니다.`);
@@ -80,21 +101,84 @@ export function formatJournalOccurredAt(
   const surrogate = new Date(0);
   surrogate.setUTCFullYear(Number(year), Number(month) - 1, Number(day));
   surrogate.setUTCHours(Number(hour), Number(minute), Number(second), Number(millisecond));
-
   try {
-    // Validate the preserved original zone at the presentation boundary too. The formatter
-    // intentionally does not convert the wall-clock fields into this zone.
     new Intl.DateTimeFormat('en-US', { timeZone }).format();
   } catch {
     throw new Error(`formatJournalOccurredAt: invalid IANA timeZone "${timeZone}".`);
   }
+  return surrogate;
+}
 
-  return new Intl.DateTimeFormat(locale, { ...DATE_TIME_PARTS, timeZone: 'UTC' }).format(surrogate);
+/**
+ * ISO date-only 문자열(`YYYY-MM-DD`)을 locale-aware 정밀형 날짜로 포맷한다(ko `2026. 12. 03.`).
+ * `new Date(dateOnly)`를 직접 쓰지 않는 이유: 그 형태는 UTC 자정으로 해석되어
+ * 음수 timezone에서 실제보다 하루 전날로 표시될 수 있기 때문이다 — 대신 연·월·일을
+ * 분해해 local Date를 만들고, `Intl.DateTimeFormat`도 기본적으로 local timezone
+ * 기준으로 포맷하므로 두 값이 항상 같은 달력 날짜를 가리킨다.
+ */
+export function formatLocalizedDate(dateOnly: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(locale, DATE_PARTS).format(parseDateOnly(dateOnly));
+}
+
+/**
+ * 기본형 날짜(ko `12월 3일 (목)`, 기준 연도와 다르면 `2025년 12월 3일 (수)`). en은 정밀형과 같다.
+ * `referenceDate`는 "올해" 판단 기준이다(테스트용 주입). 기본은 지금이다.
+ */
+export function formatLocalizedDateBrief(
+  dateOnly: string,
+  locale: Locale,
+  referenceDate: Date = new Date(),
+): string {
+  const date = parseDateOnly(dateOnly);
+  if (locale !== 'ko') return formatLocalizedDate(dateOnly, locale);
+  const values = readParts(
+    new Intl.DateTimeFormat('ko-KR', {
+      ...BRIEF_KO_PARTS,
+      hour: undefined,
+      minute: undefined,
+      hourCycle: undefined,
+    }),
+    date,
+  );
+  return briefKo(values, String(referenceDate.getFullYear()), false);
+}
+
+/**
+ * Formats the journal's original local wall-clock value without interpreting it as an
+ * instant (정밀형). The original `timeZone` remains a separate product value in the ViewModel.
+ */
+export function formatJournalOccurredAt(
+  occurredAt: string,
+  timeZone: string,
+  locale: Locale,
+): string {
+  const surrogate = wallClockSurrogate(occurredAt, timeZone);
+  return new Intl.DateTimeFormat(locale, {
+    ...DATE_TIME_PARTS,
+    ...hourCycleOptions(locale),
+    timeZone: 'UTC',
+  }).format(surrogate);
+}
+
+/** 기본형 기록 시점(벽시계 그대로). 연도 판단은 기록의 시간대 기준 "올해"로 한다. */
+export function formatJournalOccurredAtBrief(
+  occurredAt: string,
+  timeZone: string,
+  locale: Locale,
+  referenceDate: Date = new Date(),
+): string {
+  const surrogate = wallClockSurrogate(occurredAt, timeZone);
+  if (locale !== 'ko') return formatJournalOccurredAt(occurredAt, timeZone, locale);
+  const values = readParts(
+    new Intl.DateTimeFormat('ko-KR', { ...BRIEF_KO_PARTS, timeZone: 'UTC' }),
+    surrogate,
+  );
+  return briefKo(values, yearIn(timeZone, referenceDate), true);
 }
 
 /**
  * 서버가 준 instant(ISO-8601, `Z`·오프셋 포함: createdAt·updatedAt·복기 저장 시각 등)를 지정한 IANA 시간대
- * 기준 벽시계로 표시한다. 시간대는 소속 기록의 `timeZone`을 넘기고, 소속 기록이 없는 값은 생략해
+ * 기준 벽시계로 표시한다(정밀형). 시간대는 소속 기록의 `timeZone`을 넘기고, 소속 기록이 없는 값은 생략해
  * `DEFAULT_DISPLAY_TIME_ZONE`을 쓴다. 표시용이며 값은 바꾸지 않는다. 해석할 수 없는 값은 던지지 않고
  * 원문을 돌려준다.
  */
@@ -108,8 +192,31 @@ export function formatJournalInstant(
   try {
     return new Intl.DateTimeFormat(locale, {
       ...DATE_TIME_PARTS,
+      ...hourCycleOptions(locale),
       timeZone: timeZone ?? DEFAULT_DISPLAY_TIME_ZONE,
     }).format(parsed);
+  } catch {
+    return instant;
+  }
+}
+
+/** 기본형 instant 표시. 같은 시간대 규칙을 따르고, en은 정밀형과 같다. 해석 불가 값은 원문을 돌려준다. */
+export function formatJournalInstantBrief(
+  instant: string,
+  timeZone: string | undefined,
+  locale: Locale,
+  referenceDate: Date = new Date(),
+): string {
+  const parsed = new Date(instant);
+  if (Number.isNaN(parsed.getTime())) return instant;
+  if (locale !== 'ko') return formatJournalInstant(instant, timeZone, locale);
+  const zone = timeZone ?? DEFAULT_DISPLAY_TIME_ZONE;
+  try {
+    const values = readParts(
+      new Intl.DateTimeFormat('ko-KR', { ...BRIEF_KO_PARTS, timeZone: zone }),
+      parsed,
+    );
+    return briefKo(values, yearIn(zone, referenceDate), true);
   } catch {
     return instant;
   }

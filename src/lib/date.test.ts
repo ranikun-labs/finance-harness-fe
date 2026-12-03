@@ -5,9 +5,18 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   DEFAULT_DISPLAY_TIME_ZONE,
   formatJournalInstant,
+  formatJournalInstantBrief,
   formatJournalOccurredAt,
+  formatJournalOccurredAtBrief,
   formatLocalizedDate,
+  formatLocalizedDateBrief,
 } from '@/lib/date';
+
+// 기본형은 "올해" 판단 기준이 필요하다. 고정 기준일로 테스트를 시각과 무관하게 만든다.
+const REF_THIS_YEAR = new Date('2026-12-03T12:00:00+09:00');
+const REF_NEXT_YEAR = new Date('2027-01-10T12:00:00+09:00');
+
+/** 2026-08-15는 토요일이다. */
 
 /** 포맷 결과에서 숫자 토큰(연/월/일)만 뽑아낸다 — ICU 버전에 따라 달라지는 구분자·
  * 순서에 의존하지 않고 "며칠"이 실제로 맞는지만 검증하기 위함이다. */
@@ -99,7 +108,7 @@ describe('formatJournalInstant', () => {
   it('shows the instant in the record time zone without the ISO string', () => {
     const ko = formatJournalInstant('2026-08-12T05:31:02.123Z', 'Asia/Seoul', 'ko');
     expect(ko).not.toContain('2026-08-12T');
-    expect(ko).toContain('02:31');
+    expect(ko).toContain('14:31');
     expect(formatJournalInstant('2026-08-12T05:31:02.123Z', 'Asia/Seoul', 'en')).toContain(
       '02:31 PM',
     );
@@ -133,7 +142,7 @@ describe('single visible time notation', () => {
       '2026',
       '01',
       '02',
-      '12',
+      '00',
       '05',
     ]);
     expect(digitTokens(formatJournalInstant('2026-01-02T00:05:09Z', 'UTC', 'en'))).toEqual([
@@ -182,5 +191,81 @@ describe('single visible time notation', () => {
     };
     walk('src');
     expect(offenders).toEqual([]);
+  });
+});
+
+describe('정밀형 ko는 항상 연도와 24시간제', () => {
+  it('shows year, month, day and 24-hour time with no AM/PM', () => {
+    expect(formatJournalOccurredAt('2026-12-03T14:30:00.000', 'Asia/Seoul', 'ko')).toBe(
+      '2026. 12. 03. 14:30',
+    );
+    expect(formatJournalOccurredAt('2026-12-03T00:05:00.000', 'Asia/Seoul', 'ko')).toBe(
+      '2026. 12. 03. 00:05',
+    );
+    expect(formatJournalInstant('2026-12-03T05:30:00Z', 'Asia/Seoul', 'ko')).toBe(
+      '2026. 12. 03. 14:30',
+    );
+  });
+
+  it('keeps the year for a same-year value too', () => {
+    expect(formatJournalOccurredAt('2026-08-15T10:00:00.000', 'Asia/Seoul', 'ko')).toMatch(
+      /^2026\. 08\. 15\. 10:00$/,
+    );
+  });
+
+  it('formats a date-only precise value as YYYY. MM. DD.', () => {
+    expect(formatLocalizedDate('2026-12-03', 'ko')).toBe('2026. 12. 03.');
+  });
+});
+
+describe('기본형 ko', () => {
+  it('omits the year in the same year, with weekday and 24-hour time', () => {
+    expect(
+      formatJournalOccurredAtBrief('2026-08-15T10:00:00.000', 'Asia/Seoul', 'ko', REF_THIS_YEAR),
+    ).toBe('8월 15일 (토) 10:00');
+  });
+
+  it('adds the year when the value is in another year', () => {
+    expect(
+      formatJournalOccurredAtBrief('2026-08-15T10:00:00.000', 'Asia/Seoul', 'ko', REF_NEXT_YEAR),
+    ).toBe('2026년 8월 15일 (토) 10:00');
+  });
+
+  it('pads the 24-hour clock and handles midnight and 23:59', () => {
+    expect(
+      formatJournalOccurredAtBrief('2026-08-15T00:05:00.000', 'Asia/Seoul', 'ko', REF_THIS_YEAR),
+    ).toBe('8월 15일 (토) 00:05');
+    expect(
+      formatJournalOccurredAtBrief('2026-08-15T23:59:00.000', 'Asia/Seoul', 'ko', REF_THIS_YEAR),
+    ).toBe('8월 15일 (토) 23:59');
+  });
+
+  it('reads the instant in the record zone and decides the year there', () => {
+    // 2026-12-31 15:30 UTC = 2027-01-01 00:30 서울. 서울 기준 기준 연도(2026)와 달라 연도를 붙인다.
+    expect(
+      formatJournalInstantBrief('2026-12-31T15:30:00Z', 'Asia/Seoul', 'ko', REF_THIS_YEAR),
+    ).toBe('2027년 1월 1일 (금) 00:30');
+  });
+
+  it('shows a date-only value without time, with the year only when it differs', () => {
+    expect(formatLocalizedDateBrief('2026-08-15', 'ko', REF_THIS_YEAR)).toBe('8월 15일 (토)');
+    expect(formatLocalizedDateBrief('2026-08-15', 'ko', REF_NEXT_YEAR)).toBe(
+      '2026년 8월 15일 (토)',
+    );
+  });
+
+  it('keeps en unchanged for the brief tier (ko-only decision)', () => {
+    expect(
+      formatJournalOccurredAtBrief('2026-08-12T14:30:15.123', 'Asia/Seoul', 'en', REF_THIS_YEAR),
+    ).toBe(formatJournalOccurredAt('2026-08-12T14:30:15.123', 'Asia/Seoul', 'en'));
+    expect(formatLocalizedDateBrief('2026-07-20', 'en', REF_THIS_YEAR)).toBe(
+      formatLocalizedDate('2026-07-20', 'en'),
+    );
+  });
+
+  it('falls back to the raw value for an unparsable instant', () => {
+    expect(formatJournalInstantBrief('not-a-date', 'Asia/Seoul', 'ko', REF_THIS_YEAR)).toBe(
+      'not-a-date',
+    );
   });
 });

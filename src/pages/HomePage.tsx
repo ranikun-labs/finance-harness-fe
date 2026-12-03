@@ -11,7 +11,7 @@ import { TextField } from '@/components/ui/text-field';
 import { APP_ROUTE_PATHS } from '@/constants/routes';
 import { holdTransient, resolveTransient } from '@/lib/transientNavigation';
 import { useTranslation } from '@/i18n/I18nContext';
-import { formatLocalizedDate } from '@/lib/date';
+import { formatLocalizedDateBrief } from '@/lib/date';
 import { JOURNAL_ENTRIES, type JournalEntry } from '@/mocks/journalEntries';
 
 interface ReviewStartLocationState {
@@ -29,7 +29,7 @@ function RecentRecordRow({ entry }: { entry: JournalEntry }) {
   const title =
     entry.type === 'investment' ? t(`app.journalList.subjects.${entry.subjectKey}`) : entry.title;
   const meta = [
-    formatLocalizedDate(entry.recordedAt, locale),
+    formatLocalizedDateBrief(entry.recordedAt, locale),
     t(`recordTags.entryType.${entry.type}`),
     ...(entry.type === 'investment' ? [t(`recordTags.action.${entry.action}`)] : []),
   ].join(' · ');
