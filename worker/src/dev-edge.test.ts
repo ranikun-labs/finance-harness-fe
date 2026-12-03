@@ -618,6 +618,14 @@ describe('DEV same-origin edge configuration', () => {
     expect(() => parseUpstreamTimeout('60001')).toThrow();
     expect(() => parseUpstreamTimeout('1.5')).toThrow();
   });
+
+  it('sets the DEV upstream timeout in wrangler.toml to 30 s so a cold wake is not cut at 10 s', () => {
+    const toml = readFileSync(new URL('../../wrangler.toml', import.meta.url), 'utf8');
+    const configured = toml.match(/^UPSTREAM_TIMEOUT_MS = "(\d+)"$/m)?.[1];
+    expect(configured).toBe('30000');
+    expect(parseUpstreamTimeout(configured)).toBe(30_000);
+    expect(parseUpstreamTimeout(configured)).toBeLessThanOrEqual(60_000);
+  });
 });
 
 
