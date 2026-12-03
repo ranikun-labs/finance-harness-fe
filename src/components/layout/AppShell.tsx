@@ -3,6 +3,10 @@ import { Link, Outlet, matchPath, useLocation } from 'react-router';
 
 import { LazyLoadingFallback } from '@/components/layout/LazyLoadingFallback';
 import { HeaderNavSlotContext } from '@/components/layout/HeaderNavSlot';
+import {
+  createScrollSurfaceRegistry,
+  ScrollSurfaceContext,
+} from '@/components/layout/scrollSurface';
 import { SkipLink } from '@/components/layout/SkipLink';
 import { ThemeSwitcher } from '@/components/layout/ThemeSwitcher';
 import { APP_SHELL_MAX_WIDTH_PX } from '@/constants/layout';
@@ -82,11 +86,13 @@ function AppHeader({ onNavSlot }: { onNavSlot: (node: HTMLDivElement | null) => 
 
 export function AppShell() {
   const [navSlot, setNavSlot] = useState<HTMLElement | null>(null);
+  const [registerScrollSurface] = useState(createScrollSurfaceRegistry);
   return (
     <AppLocaleProvider>
       <RouteDocumentTitle />
       <div className="bg-muted flex h-dvh w-full justify-center overflow-hidden">
         <div
+          ref={registerScrollSurface}
           className="bg-background flex h-full min-h-0 w-full flex-col overflow-x-hidden overflow-y-auto pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] xl:shadow-xl"
           data-testid="app-shell-host"
           style={{ maxWidth: APP_SHELL_MAX_WIDTH }}
@@ -94,9 +100,11 @@ export function AppShell() {
           <SkipLink />
           <AppHeader onNavSlot={setNavSlot} />
           <HeaderNavSlotContext.Provider value={navSlot}>
-            <Suspense fallback={<LazyLoadingFallback asMain />}>
-              <Outlet />
-            </Suspense>
+            <ScrollSurfaceContext.Provider value={registerScrollSurface}>
+              <Suspense fallback={<LazyLoadingFallback asMain />}>
+                <Outlet />
+              </Suspense>
+            </ScrollSurfaceContext.Provider>
           </HeaderNavSlotContext.Provider>
         </div>
       </div>

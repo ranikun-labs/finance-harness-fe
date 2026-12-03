@@ -5,6 +5,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 
 import { EmptyState } from '@/components/common/EmptyState';
 import { LeaveGuard } from '@/components/common/LeaveGuard';
+import { useWideScrollSurfaceRef } from '@/components/layout/scrollSurface';
 import { Stack } from '@/components/layout/Stack';
 import { DecisionContextSnapshotView } from '@/components/journal/DecisionContextPanel';
 import { RecordTagText } from '@/components/common/RecordTagText';
@@ -15,6 +16,7 @@ import { ErrorState } from '@/components/ui/error-state';
 import { InfoList, InfoRow } from '@/components/ui/info-row';
 import { Notice } from '@/components/ui/notice';
 import { TextField } from '@/components/ui/text-field';
+import { WIDE_JOURNAL_MEDIA_QUERY } from '@/constants/layout';
 import { APP_ROUTE_PATHS, buildAppJournalDetailPath } from '@/constants/routes';
 import { useTranslation } from '@/i18n/I18nContext';
 import { SavedRetrospectives } from '@/features/retrospective/SavedRetrospectives';
@@ -400,6 +402,7 @@ export interface JournalReviewPageProps {
 }
 
 function ExampleJournalReviewPage({ savePort }: JournalReviewPageProps) {
+  const scrollSurfaceRef = useWideScrollSurfaceRef();
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const { t } = useTranslation();
@@ -662,6 +665,7 @@ function ExampleJournalReviewPage({ savePort }: JournalReviewPageProps) {
         </section>
 
         <section
+          ref={scrollSurfaceRef}
           className="retrospective-editor-pane min-w-0 px-5 pt-6 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-6"
           aria-labelledby="retrospective-editor-heading"
         >
@@ -689,6 +693,7 @@ function ExampleJournalReviewPage({ savePort }: JournalReviewPageProps) {
 }
 
 function SavedJournalReviewPage({ state, retry }: UseJournalDetailResult) {
+  const scrollSurfaceRef = useWideScrollSurfaceRef();
   const { id } = useParams<{ id: string }>();
   const { t, locale } = useTranslation();
   const detail = state.data;
@@ -698,16 +703,13 @@ function SavedJournalReviewPage({ state, retry }: UseJournalDetailResult) {
   const handleDirtyChange = setRetrospectiveDirty;
   const [originalOpen, setOriginalOpen] = useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia('(min-width: 1024px) and (orientation: landscape), (min-width: 1280px)')
-          .matches
+      ? window.matchMedia(WIDE_JOURNAL_MEDIA_QUERY).matches
       : true,
   );
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const media = window.matchMedia(
-      '(min-width: 1024px) and (orientation: landscape), (min-width: 1280px)',
-    );
+    const media = window.matchMedia(WIDE_JOURNAL_MEDIA_QUERY);
     const onChange = (event: MediaQueryListEvent) => {
       if (!originalTouched.current) setOriginalOpen(event.matches);
     };
@@ -841,6 +843,7 @@ function SavedJournalReviewPage({ state, retry }: UseJournalDetailResult) {
             </Stack>
           </section>
           <section
+            ref={scrollSurfaceRef}
             className="retrospective-editor-pane min-w-0 px-5 py-6 sm:px-6"
             aria-labelledby="saved-retro-unavailable"
           >

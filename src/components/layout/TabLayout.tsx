@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Outlet, useLocation } from 'react-router';
 
@@ -6,6 +6,7 @@ import { BottomNavigation, type NavFocusMemory } from '@/components/layout/Botto
 import { useHeaderNavSlot } from '@/components/layout/HeaderNavSlot';
 import { LazyLoadingFallback } from '@/components/layout/LazyLoadingFallback';
 import { PageContainer } from '@/components/layout/PageContainer';
+import { ScrollSurfaceContext } from '@/components/layout/scrollSurface';
 import { useRouteScrollAndFocus } from '@/components/layout/useRouteScrollAndFocus';
 import { APP_ROUTE_PATHS, getAppJournalRouteKind } from '@/constants/routes';
 import { AuthRequiredSurface } from '@/features/auth/AuthRequiredSurface';
@@ -41,6 +42,18 @@ export function TabLayout({ journalReadPort }: { journalReadPort?: JournalReadPo
   }, []);
   const { pathname } = useLocation();
   const mainRef = useRef<HTMLElement>(null);
+  const registerScrollSurface = useContext(ScrollSurfaceContext);
+  const attachMain = useCallback(
+    (node: HTMLElement | null) => {
+      mainRef.current = node;
+      const unregister = registerScrollSurface?.(node);
+      return () => {
+        mainRef.current = null;
+        unregister?.();
+      };
+    },
+    [registerScrollSurface],
+  );
   useRouteScrollAndFocus(mainRef);
   const isReviewResult = pathname === APP_ROUTE_PATHS.ask;
   const journalRouteKind = getAppJournalRouteKind(pathname);
@@ -57,7 +70,7 @@ export function TabLayout({ journalReadPort }: { journalReadPort?: JournalReadPo
           )}
         {!navHost && navFirst && <BottomNavigation focusMemory={navFocusMemory} />}
         <main
-          ref={mainRef}
+          ref={attachMain}
           id={MAIN_LANDMARK_ID}
           className={cn(
             'adaptive-content-main order-1 min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto md:order-2',
