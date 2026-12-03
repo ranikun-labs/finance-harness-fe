@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { matchPath, Outlet, useLocation } from 'react-router';
 
+import { useWideScrollSurfaceRef } from '@/components/layout/scrollSurface';
 import { APP_ROUTE_PATHS, getAppJournalRouteKind } from '@/constants/routes';
 import { useTranslation } from '@/i18n/I18nContext';
 import { cn } from '@/lib/utils';
@@ -22,6 +23,7 @@ export function JournalWorkspace() {
   const { t } = useTranslation();
   const routeKind = getAppJournalRouteKind(pathname);
   const isDetailRoute = routeKind === 'detail';
+  const scrollSurfaceRef = useWideScrollSurfaceRef();
   const detailMatch = isDetailRoute
     ? matchPath({ path: APP_ROUTE_PATHS.journalDetail, end: true }, pathname)
     : null;
@@ -37,6 +39,7 @@ export function JournalWorkspace() {
       data-testid="journal-workspace"
     >
       <aside
+        ref={isDetailRoute ? undefined : scrollSurfaceRef}
         className="journal-workspace-list-pane min-w-0"
         aria-label={t('app.journalWorkspace.listPaneLabel')}
       >
@@ -48,6 +51,7 @@ export function JournalWorkspace() {
       </aside>
 
       <section
+        ref={isDetailRoute ? scrollSurfaceRef : undefined}
         className="journal-workspace-detail-pane min-w-0"
         aria-label={t('app.journalWorkspace.detailPaneLabel')}
       >

@@ -62,6 +62,12 @@ export const TOP_NAV_MEDIA_QUERY = [
   `(min-width: ${BREAKPOINTS.rail}px) and (max-width: ${BREAKPOINTS.desktop - 1}px) and (orientation: portrait)`,
 ].join(', ');
 
+/** Viewports where Journal and retrospective workspaces scroll their panes. */
+export const WIDE_JOURNAL_MEDIA_QUERY = [
+  `(min-width: ${BREAKPOINTS.rail}px) and (orientation: landscape)`,
+  `(min-width: ${BREAKPOINTS.desktop}px)`,
+].join(', ');
+
 /** Primary navigation이 놓이는 위치. viewport 폭·orientation으로 결정된다. */
 export type PrimaryNavPlacement = 'bottom' | 'top' | 'rail';
 
