@@ -12,7 +12,12 @@ import { APP_ROUTE_PATHS, getAppJournalRouteKind } from '@/constants/routes';
 import { AuthRequiredSurface } from '@/features/auth/AuthRequiredSurface';
 import { JournalReadPortProvider } from '@/features/journal-read/JournalReadPortContext';
 import type { JournalReadPort } from '@/features/journal-read/model/journalReadPort';
-import { BREAKPOINTS, MAIN_LANDMARK_ID, TOP_NAV_MEDIA_QUERY } from '@/constants/layout';
+import {
+  BREAKPOINTS,
+  MAIN_LANDMARK_ID,
+  TOP_NAV_MEDIA_QUERY,
+  WIDE_JOURNAL_MEDIA_QUERY,
+} from '@/constants/layout';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { cn } from '@/lib/utils';
 
@@ -41,24 +46,29 @@ export function TabLayout({ journalReadPort }: { journalReadPort?: JournalReadPo
     return () => document.removeEventListener('pointerdown', clear, true);
   }, []);
   const { pathname } = useLocation();
+  const isReviewResult = pathname === APP_ROUTE_PATHS.ask;
+  const journalRouteKind = getAppJournalRouteKind(pathname);
+  const isJournalWorkspace = journalRouteKind === 'list' || journalRouteKind === 'detail';
+  const isRetrospectiveWorkspace = journalRouteKind === 'review';
+  const isWideJournalViewport = useMediaQuery(WIDE_JOURNAL_MEDIA_QUERY);
+  const mainOwnsScroll = !(
+    isWideJournalViewport &&
+    (isJournalWorkspace || isRetrospectiveWorkspace)
+  );
   const mainRef = useRef<HTMLElement>(null);
   const registerScrollSurface = useContext(ScrollSurfaceContext);
   const attachMain = useCallback(
     (node: HTMLElement | null) => {
       mainRef.current = node;
-      const unregister = registerScrollSurface?.(node);
+      const unregister = mainOwnsScroll ? registerScrollSurface?.(node) : undefined;
       return () => {
         mainRef.current = null;
         unregister?.();
       };
     },
-    [registerScrollSurface],
+    [mainOwnsScroll, registerScrollSurface],
   );
   useRouteScrollAndFocus(mainRef);
-  const isReviewResult = pathname === APP_ROUTE_PATHS.ask;
-  const journalRouteKind = getAppJournalRouteKind(pathname);
-  const isJournalWorkspace = journalRouteKind === 'list' || journalRouteKind === 'detail';
-  const isRetrospectiveWorkspace = journalRouteKind === 'review';
 
   return (
     <JournalReadPortProvider port={journalReadPort}>

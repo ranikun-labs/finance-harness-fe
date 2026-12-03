@@ -12,15 +12,17 @@ import {
   buildAppJournalReviewPath,
   buildLocaleHomePath,
 } from '@/constants/routes';
+import type { JournalReadPort } from '@/features/journal-read/model/journalReadPort';
+import { ko } from '@/i18n/messages/ko';
 import { JOURNAL_ENTRIES } from '@/mocks/journalEntries';
 
 const selector = '[data-scroll-surface]';
 const fixtureId = JOURNAL_ENTRIES[0].id;
 
-function renderAt(path: string) {
+function renderAt(path: string, journalReadPort?: JournalReadPort) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <AppRouter authPresentation={{ state: 'authenticated' }} />
+      <AppRouter authPresentation={{ state: 'authenticated' }} journalReadPort={journalReadPort} />
     </MemoryRouter>,
   ).container;
 }
@@ -30,6 +32,10 @@ function expectScrollSurface(container: HTMLElement, owner: string) {
   expect(surfaces).toHaveLength(1);
   expect(surfaces[0]).toBe(container.querySelector(owner));
   expect(surfaces[0]).toHaveAttribute('data-scroll-surface', '');
+}
+
+function findPageHeading(name?: string) {
+  return screen.findByRole('heading', { level: 1, name }, { timeout: 4_000 });
 }
 
 function stubWideViewport(wide: boolean) {
@@ -61,7 +67,7 @@ describe('app scroll surface', () => {
     buildAppJournalReviewPath(fixtureId),
   ])('marks the main scroller on narrow %s', async (path) => {
     const container = renderAt(path);
-    await screen.findByRole('heading', { level: 1 });
+    await findPageHeading();
     expectScrollSurface(container, 'main');
   });
 
@@ -69,7 +75,7 @@ describe('app scroll surface', () => {
     'marks the shell host on %s',
     async (path) => {
       const container = renderAt(path);
-      await screen.findByRole('heading', { level: 1 });
+      await findPageHeading();
       expectScrollSurface(container, '[data-testid="app-shell-host"]');
     },
   );
@@ -82,18 +88,32 @@ describe('app scroll surface', () => {
     const resize = stubWideViewport(true);
     const container = renderAt(path);
 
-    await waitFor(() => expectScrollSurface(container, pane));
+    await waitFor(() => expectScrollSurface(container, pane), { timeout: 4_000 });
     resize(false);
     expectScrollSurface(container, 'main');
     resize(true);
     expectScrollSurface(container, pane);
   });
 
+  it('marks the shell while a wide retrospective has no pane', async () => {
+    const resize = stubWideViewport(true);
+    const container = renderAt(buildAppJournalReviewPath('missing'), {
+      list: async () => ({ ok: true, data: { items: [], nextCursor: null } }),
+      detail: async () => ({ ok: false, error: { code: 'journal_not_found', status: 404 } }),
+    });
+
+    expectScrollSurface(container, '[data-testid="app-shell-host"]');
+    await findPageHeading(ko.app.journalReview.notFound.heading);
+    expectScrollSurface(container, '[data-testid="app-shell-host"]');
+    resize(false);
+    expectScrollSurface(container, 'main');
+  });
+
   it.each([AUTH_ROUTE_PATHS.entry, buildLocaleHomePath('ko')])(
     'leaves %s without an app scroll marker',
     async (path) => {
       const container = renderAt(path);
-      await screen.findByRole('heading', { level: 1 });
+      await findPageHeading();
       expect(container.querySelectorAll(selector)).toHaveLength(0);
     },
   );
