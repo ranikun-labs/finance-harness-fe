@@ -38,7 +38,7 @@ export default defineConfig(({ mode, command }) => {
   if (
     command === 'serve' &&
     process.env.NODE_ENV !== 'production' &&
-    localEnv.VITE_LOCAL_GENERAL_ANALYSIS === 'true'
+    (localEnv.VITE_LOCAL_GENERAL_ANALYSIS === 'true' || localEnv.VITE_SYNTHETIC_JOURNAL_REVIEW === 'true')
   ) {
     let target: URL;
     try {
@@ -54,23 +54,26 @@ export default defineConfig(({ mode, command }) => {
     )
       throw new Error('Local analysis requires an HTTP loopback proxy target');
   }
-
-  // Fail the build (not the browser) when VITE_FINANCE_API_BASE is not a same-origin path.
-  // loadEnv merges .env files with process.env, so the check sees the value Vite will inline.
+  // The synthetic conversation proxy is available only to the local dev server.
+  const fixtureEnabled = command === 'serve' && process.env.NODE_ENV !== 'production' && localEnv.VITE_SYNTHETIC_CONVERSATION === 'true';
+  const fixtureTarget = process.env.CONVERSATION_FIXTURE_TARGET?.trim();
+  if (fixtureEnabled) {
+    let url: URL;
+    try { url = new URL(fixtureTarget ?? ''); } catch { throw new Error('Conversation fixture requires a loopback target'); }
+    if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || url.username || url.password || url.pathname !== '/')
+      throw new Error('Conversation fixture requires an HTTP 127.0.0.1 target');
+  }
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   resolveFinanceApiBase(env.VITE_FINANCE_API_BASE);
-
+  const serverProxy = { ...financeProxy };
+  if (fixtureEnabled) serverProxy['/synthetic-conversations'] = {
+    target: fixtureTarget!, changeOrigin: false,
+    rewrite: (value: string) => value.replace(/^\/synthetic-conversations/, '/conversations'),
+  };
   return {
     plugins: [react(), tailwindcss()],
-    // Development-only LAN seam. The browser and application code keep the same-origin contract;
-    // backend origins are supplied by the local environment. No host or port is invented here.
-    // Used by the local Playwright harness beside `vite preview` as well as `vite` dev.
-    ...(Object.keys(financeProxy).length > 0
-      ? {
-          server: { proxy: financeProxy },
-          preview: { proxy: financeProxy },
-        }
-      : {}),
+    ...(Object.keys(serverProxy).length > 0 ? { server: { proxy: serverProxy } } : {}),
+    ...(Object.keys(financeProxy).length > 0 ? { preview: { proxy: financeProxy } } : {}),
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),

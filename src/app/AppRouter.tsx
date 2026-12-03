@@ -1,4 +1,5 @@
 import { JournalEditFetchContext } from '@/features/journal-edit/JournalEditContext';
+import { isSyntheticJournalRoute } from '@/features/journal-review/syntheticJournalRoute';
 import { lazy, Suspense, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 
@@ -45,6 +46,9 @@ const LOCALE_BASE = PUBLIC_ROUTE_PATHS.localeHome;
 const LazyTabLayout = lazy(() =>
   import('@/components/layout/TabLayout').then(({ TabLayout }) => ({ default: TabLayout })),
 );
+const SyntheticConversationPage = import.meta.env.DEV && import.meta.env.VITE_SYNTHETIC_CONVERSATION === 'true'
+  ? lazy(() => import('@/features/synthetic-conversation/SyntheticConversationPage').then(({ SyntheticConversationPage }) => ({ default: SyntheticConversationPage })))
+  : null;
 const LazyAskPage = lazy(() =>
   import('@/pages/AskPage').then(({ AskPage }) => ({ default: AskPage })),
 );
@@ -217,7 +221,20 @@ export function AppRouter({
     () =>
       referenceAuthEnabled
         ? createProductionJournalReadPort({ fetchImpl: financeAuth.fetch })
-        : journalReadPort,
+        : import.meta.env.DEV && import.meta.env.VITE_SYNTHETIC_JOURNAL_REVIEW === 'true'
+          ? createProductionJournalReadPort({
+              fetchImpl: (input, init) => {
+                if (!isSyntheticJournalRoute(input))
+                  throw new Error('invalid synthetic route');
+                const headers = new Headers(init?.headers);
+                headers.set(
+                  'Authorization',
+                  `Bearer ${sessionStorage.getItem('syntheticJournalReviewToken') ?? ''}`,
+                );
+                return fetch(input, { ...init, headers, cache: 'no-store' });
+              },
+            })
+          : journalReadPort,
     [financeAuth, journalReadPort, referenceAuthEnabled],
   );
   // Reference-auth path: Journal create is server-authenticated and only exists behind the DEV flag.
@@ -234,7 +251,7 @@ export function AppRouter({
       ? 'production'
       : 'test'
     : journalCreateMode;
-  const activePresentation = authPresentation ?? { state: authSnapshot.state };
+  const activePresentation = authPresentation ?? { state: authSnapshot.state, sessionEpoch: authSnapshot.session?.epoch };
 
   return (
     <JournalEditFetchContext.Provider value={referenceAuthEnabled ? financeAuth.fetch : undefined}>
@@ -296,6 +313,9 @@ export function AppRouter({
             {/* Adaptive primary navigation 셸 = Review/Journal primary surfaces */}
             <Route element={<LazyTabLayout journalReadPort={activeJournalReadPort} />}>
               <Route index element={<LazyHomePage />} />
+              {SyntheticConversationPage && (
+                <Route path={toRelativeUnder(APP_BASE, APP_ROUTE_PATHS.syntheticConversation)} element={<SyntheticConversationPage />} />
+              )}
               <Route
                 path={toRelativeUnder(APP_BASE, APP_ROUTE_PATHS.ask)}
                 element={<LazyAskPage />}
@@ -316,7 +336,7 @@ export function AppRouter({
               />
               <Route
                 path={toRelativeUnder(APP_BASE, APP_ROUTE_PATHS.journalDetail)}
-                element={<LazyJournalDetailPage />}
+                element={<LazyJournalDetailPage syntheticReviewEnabled={!referenceAuthEnabled && import.meta.env.DEV && import.meta.env.VITE_SYNTHETIC_JOURNAL_REVIEW === 'true'} />}
               />
               <Route
                 path={toRelativeUnder(APP_BASE, APP_ROUTE_PATHS.journalReview)}

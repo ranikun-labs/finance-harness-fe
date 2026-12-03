@@ -1,7 +1,9 @@
 import { holdTransient } from '@/lib/transientNavigation';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); sessionStorage.removeItem('syntheticJournalReviewToken'); });
 
 import { AppRouter } from '@/app/AppRouter';
 import {
@@ -285,11 +287,16 @@ describe('AppRouter', () => {
     ] as const)(
       'removes loaded %s content on local logout in the default AppRouter composition',
       async (_label, openDetail) => {
+        vi.stubEnv('VITE_SYNTHETIC_JOURNAL_REVIEW', 'true');
+        vi.stubEnv('VITE_FINANCE_REFERENCE_AUTH_ENABLED', 'true');
+        sessionStorage.setItem('syntheticJournalReviewToken', 'fixture-only-token');
+        const syntheticFetch = vi.spyOn(globalThis, 'fetch');
         const journalSummary = {
           journalId: TEST_JOURNAL_ID,
           type: 'investment',
           occurredAt: '2026-08-12T14:30:15.123',
           timeZone: 'Asia/Seoul',
+          revision: 1,
           assetName: 'Private Account A Fixture',
           action: 'buy',
         };
@@ -358,6 +365,8 @@ describe('AppRouter', () => {
         if (openDetail) {
           fireEvent.click(screen.getByRole('link', { name: /Private Account A Fixture/ }));
           await screen.findByText('Private detail-only fixture text');
+          expect(screen.queryByRole('button', { name: 'AI 복기 시작' })).not.toBeInTheDocument();
+          expect(syntheticFetch).not.toHaveBeenCalled();
         }
         expect(screen.getByTestId('journal-workspace')).toBeInTheDocument();
 
