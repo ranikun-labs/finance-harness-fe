@@ -23,18 +23,18 @@ jobs:
           test "$(git -C be/fe rev-parse HEAD^{tree})" = 0ba61418caa972f1af23c5bdfda0dea6416f9742
           export GIT_TERMINAL_PROMPT=0
           git -C be init --quiet
-          git -C be -c credential.helper= fetch --no-tags --depth=4 https://github.com/ranikun-labs/finance-harness-be.git 5fd6d4d8cfb211bfa17b06a7210c5d99a51d2ec0
+          git -C be -c credential.helper= fetch --no-tags --depth=4 https://github.com/ranikun-labs/finance-harness-be.git 22f4b7d6fb9b65cc3eb846569a39002a76bf8841
           git -C be checkout --quiet --detach FETCH_HEAD
-          test "$(git -C be rev-parse HEAD)" = 5fd6d4d8cfb211bfa17b06a7210c5d99a51d2ec0
-          test "$(git -C be rev-parse HEAD^{tree})" = 6cf6f4accb6e921d8ff7faa070f75b6edaca4441
-          test "$(git -C be rev-parse HEAD~3)" = addd841ae18c34ca5a6732645ca3f94059f02b54
-          test "$(git -C be rev-parse HEAD~3^{tree})" = f50ce64d4f0a937e089b48ffacb8e31bf402b046
+          test "$(git -C be rev-parse HEAD)" = 22f4b7d6fb9b65cc3eb846569a39002a76bf8841
+          test "$(git -C be rev-parse HEAD^{tree})" = 315ae503c4467196c7e925c1fd9e1a07f10a0f71
+          test "$(git -C be rev-parse HEAD~2)" = addd841ae18c34ca5a6732645ca3f94059f02b54
+          test "$(git -C be rev-parse HEAD~2^{tree})" = f50ce64d4f0a937e089b48ffacb8e31bf402b046
           git init --quiet platform
-          git -C platform -c credential.helper= fetch --no-tags --depth=2 https://github.com/ranikun-labs/platform-services.git ce8fd8ea677e6291bba671da71ced4b95c13defc
+          git -C platform -c credential.helper= fetch --no-tags --depth=2 https://github.com/ranikun-labs/platform-services.git dda5a0f2b60dd018cc5feebd90fce466de16cc71
           git -C platform checkout --quiet --detach FETCH_HEAD
-          test "$(git -C platform rev-parse HEAD)" = ce8fd8ea677e6291bba671da71ced4b95c13defc
-          test "$(git -C platform rev-parse HEAD^{tree})" = 0265b6c1b30af42f8854090262c4bb62ab063053
-          test "$(git -C platform rev-parse HEAD^1)" = 1e35e286e5a84cc89f603b67cd813d2b8be9d906
+          test "$(git -C platform rev-parse HEAD)" = dda5a0f2b60dd018cc5feebd90fce466de16cc71
+          test "$(git -C platform rev-parse HEAD^{tree})" = 81eafc1e97b048631fbef162a611985e63b10c55
+          test "$(git -C platform rev-parse HEAD^1)" = ce8fd8ea677e6291bba671da71ced4b95c13defc
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
@@ -91,10 +91,20 @@ jobs:
           (cd be/fe && pnpm dev --host 127.0.0.1 --port 4478 --strictPort) > "$RUNNER_TEMP/fe.log" 2>&1 & fe_pid=$!
           for i in $(seq 1 45); do curl -fsS http://127.0.0.1:4478/app >/dev/null && break; kill -0 "$fe_pid" || exit 1; sleep 1; done
           cp be/synthetic-browser/platform-matrix.mjs be/fe/platform-matrix.mjs
-          (cd be/fe && node platform-matrix.mjs)
+          browser_status=0
+          (cd be/fe && node platform-matrix.mjs) || browser_status=$?
           touch "$FINANCE_BROWSER_DONE_FILE" "$FINANCE_SYNTHETIC_MARKER_DIR/done"
-          wait "$be_pid"
-          wait "$platform_pid"
+          be_status=0; platform_status=0
+          wait "$be_pid" || be_status=$?
+          wait "$platform_pid" || platform_status=$?
+          if [ "$browser_status" -ne 0 ] || [ "$be_status" -ne 0 ] || [ "$platform_status" -ne 0 ]; then
+            grep -oE 'failureCode=[A-Z_]+|detail=[A-Z_]+' "$RUNNER_TEMP/be.log" | sort -u || true
+            if [ -f "$FINANCE_PLATFORM_RESULT_FILE" ]; then
+              python3 -c 'import json,os; x=json.load(open(os.environ["FINANCE_PLATFORM_RESULT_FILE"])); n=x.get("providerArrivals"); print("providerArrivals="+str(n) if type(n) is int and 0 <= n <= 10 else "providerArrivals=UNKNOWN")' || true
+            else echo 'providerArrivals=UNKNOWN'; fi
+            echo "synthetic exit status browser=$browser_status finance=$be_status platform=$platform_status"
+            exit 1
+          fi
           node be/synthetic-browser/platform-compare.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
