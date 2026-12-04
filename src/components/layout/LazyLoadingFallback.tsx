@@ -17,7 +17,10 @@ export function LazyLoadingFallback({ asMain = false }: LazyLoadingFallbackProps
       data-testid="lazy-loading-fallback"
       className="border-border bg-muted text-muted-foreground flex items-center gap-2 rounded-xl border p-4 text-sm"
     >
-      <span aria-hidden="true" className="bg-primary size-2 animate-pulse rounded-full" />
+      <span
+        aria-hidden="true"
+        className="bg-primary size-2 rounded-full motion-safe:animate-pulse"
+      />
       <span>{t('common.loading')}</span>
     </div>
   );
