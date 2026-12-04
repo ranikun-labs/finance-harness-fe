@@ -360,4 +360,26 @@ describe('AuthEntryPage DEV reference panel', () => {
       ),
     );
   });
+
+  it('rejects a password over 72 bytes before calling signup and clears the field', async () => {
+    const signup = vi.fn().mockResolvedValue(undefined);
+    renderReference({ signup });
+
+    const signupForm = screen.getByTestId('finance-reference-signup');
+    fireEvent.change(within(signupForm).getByLabelText(ko.auth.entry.signupEmail), {
+      target: { value: 'long@example.test' },
+    });
+    // 25 Hangul syllables = 75 UTF-8 bytes: over the 72-byte ceiling even though it is under 72 chars.
+    const signupPassword = within(signupForm).getByLabelText(ko.auth.entry.signupPassword);
+    fireEvent.change(signupPassword, { target: { value: '가'.repeat(25) } });
+    fireEvent.click(screen.getByTestId('finance-reference-signup-submit'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('finance-reference-signup-message')).toHaveTextContent(
+        ko.auth.entry.signupTooLong,
+      ),
+    );
+    expect(signup).not.toHaveBeenCalled();
+    expect(signupPassword).toHaveValue('');
+  });
 });

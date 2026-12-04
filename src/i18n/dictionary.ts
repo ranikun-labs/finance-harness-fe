@@ -88,7 +88,7 @@ export interface Messages {
       redirecting: string;
       unavailable: string;
       unavailableDescription: string;
-      referenceNotice: string;
+      testBadge: string;
       referenceUserId: string;
       referencePassword: string;
       referenceAction: string;
@@ -99,6 +99,7 @@ export interface Messages {
       signupEmail: string;
       signupPassword: string;
       signupAction: string;
+      signupTooLong: string;
       signupDone: string;
       signupExists: string;
       signupInvalid: string;

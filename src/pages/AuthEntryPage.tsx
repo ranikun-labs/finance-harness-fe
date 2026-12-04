@@ -21,7 +21,10 @@ import { cn } from '@/lib/utils';
 import { resolveTransient, safeReviewReturn, transientState } from '@/lib/transientNavigation';
 
 type AuthPhase = 'idle' | 'loading' | 'failure' | 'unavailable';
-type SignupPhase = 'idle' | 'loading' | 'done' | 'exists' | 'invalid' | 'unavailable';
+type SignupPhase = 'idle' | 'loading' | 'done' | 'exists' | 'invalid' | 'tooLong' | 'unavailable';
+
+/** Same 72-byte ceiling as the FE validator and the platform policy (BCrypt truncates past it). */
+const SIGNUP_PASSWORD_MAX_BYTES = 72;
 
 interface AuthEntryPageProps {
   /** Explicit test/fixture driver. Production composition intentionally omits it. */
@@ -176,6 +179,10 @@ export function AuthEntryPage({
 
     const password = signupPasswordRef.current?.value ?? '';
     if (signupPasswordRef.current) signupPasswordRef.current.value = '';
+    if (new TextEncoder().encode(password).byteLength > SIGNUP_PASSWORD_MAX_BYTES) {
+      setSignupPhase('tooLong');
+      return;
+    }
     const email = signupEmail.trim();
     const controller = new AbortController();
     signupControllerRef.current = controller;
@@ -206,6 +213,7 @@ export function AuthEntryPage({
     done: 'auth.entry.signupDone',
     exists: 'auth.entry.signupExists',
     invalid: 'auth.entry.signupInvalid',
+    tooLong: 'auth.entry.signupTooLong',
     unavailable: 'auth.entry.signupUnavailable',
   };
   const signupMessage = signupMessageKey[signupPhase];
@@ -303,9 +311,9 @@ export function AuthEntryPage({
           {financeReferenceAuth?.enabled ? (
             <>
               <form onSubmit={beginFinanceReferenceAuth} className="flex flex-col gap-3">
-                <p className="border-border bg-muted rounded-xl border p-3 text-sm">
-                  {t('auth.entry.referenceNotice')}
-                </p>
+                <span className="bg-muted text-muted-foreground w-fit rounded-full px-2 py-0.5 text-xs font-semibold">
+                  {t('auth.entry.testBadge')}
+                </span>
                 <label className="flex flex-col gap-1 text-sm font-semibold">
                   {t('auth.entry.referenceUserId')}
                   <input
@@ -368,6 +376,7 @@ export function AuthEntryPage({
                       ref={signupPasswordRef}
                       type="password"
                       autoComplete="new-password"
+                      maxLength={SIGNUP_PASSWORD_MAX_BYTES}
                       className="border-input bg-background min-h-11 rounded-md border px-3"
                       disabled={signupPhase === 'loading'}
                       required
