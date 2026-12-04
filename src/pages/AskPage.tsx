@@ -80,7 +80,7 @@ function LoadingReview({ question }: { question: string }) {
         className="bg-card rounded-card flex min-w-0 flex-col gap-4 p-5"
       >
         <div className="bg-muted h-2 w-full overflow-hidden rounded-full">
-          <div className="bg-primary h-full w-2/3 animate-pulse rounded-full" />
+          <div className="bg-primary h-full w-2/3 rounded-full motion-safe:animate-pulse" />
         </div>
         <ol className="flex min-w-0 flex-col gap-3">
           {steps.map((step, index) => (
