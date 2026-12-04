@@ -34,6 +34,10 @@ export const PUBLIC_ROUTE_PATHS = {
 // outside this FE route definition.
 export const AUTH_ROUTE_PATHS = {
   entry: '/auth',
+  /** DEV reference 로그인 화면. 가입 화면과 분리된 별도 route다. */
+  login: '/auth/login',
+  /** DEV reference 가입 화면. 로그인 화면과 분리된 별도 route다. */
+  signup: '/auth/signup',
 } as const;
 
 // ── 웹앱 라우트 (APP_BASE 프리픽스, 단일 정의) ──────────────────────

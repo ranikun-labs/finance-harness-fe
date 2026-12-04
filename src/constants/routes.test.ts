@@ -126,6 +126,14 @@ describe('Auth Entry route', () => {
     expect(AUTH_ROUTE_PATHS.entry).toBe('/auth');
     expect(AUTH_ROUTE_PATHS.entry.startsWith(`${APP_BASE}/`)).toBe(false);
   });
+
+  it('keeps DEV reference login and signup as separate public routes', () => {
+    expect(AUTH_ROUTE_PATHS.login).toBe('/auth/login');
+    expect(AUTH_ROUTE_PATHS.signup).toBe('/auth/signup');
+    expect(new Set(Object.values(AUTH_ROUTE_PATHS)).size).toBe(3);
+    expect(AUTH_ROUTE_PATHS.login.startsWith(`${APP_BASE}/`)).toBe(false);
+    expect(AUTH_ROUTE_PATHS.signup.startsWith(`${APP_BASE}/`)).toBe(false);
+  });
 });
 
 describe('app Journal route classification', () => {

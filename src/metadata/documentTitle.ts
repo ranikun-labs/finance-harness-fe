@@ -33,6 +33,8 @@ export function getDocumentTitle(pathname: string, locale: Locale, search = ''):
   }
 
   if (normalizedPathname === AUTH_ROUTE_PATHS.entry) return messages.auth.entry.heading;
+  if (normalizedPathname === AUTH_ROUTE_PATHS.login) return messages.auth.entry.loginHeading;
+  if (normalizedPathname === AUTH_ROUTE_PATHS.signup) return messages.auth.entry.signupHeading;
   if (normalizedPathname === APP_ROUTE_PATHS.appHome) return messages.app.home.hero.heading;
   if (normalizedPathname === APP_ROUTE_PATHS.ask) return messages.app.ask.header.title;
   if (normalizedPathname === APP_ROUTE_PATHS.onboarding) return messages.app.onboarding.hero.title;

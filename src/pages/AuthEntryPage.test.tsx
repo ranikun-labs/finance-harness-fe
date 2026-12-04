@@ -246,71 +246,205 @@ describe('AuthEntryPage presentation seam', () => {
   });
 });
 
-describe('AuthEntryPage DEV reference panel', () => {
-  function renderReference(
-    options: {
-      signup?: (credentials: { email: string; password: string }) => Promise<void>;
-      login?: () => Promise<void>;
-    } = {},
-  ) {
+describe('AuthEntryPage DEV reference screens', () => {
+  type ReferenceOptions = {
+    signup?: (credentials: { email: string; password: string }) => Promise<void>;
+    login?: () => Promise<void>;
+    withSignup?: boolean;
+  };
+
+  // 로그인과 가입은 서로 다른 route다. 실제 라우터처럼 두 경로를 모두 등록해 화면 이동을 검증한다.
+  function renderReference(initial: 'login' | 'signup', options: ReferenceOptions = {}) {
+    const login = options.login ?? vi.fn().mockResolvedValue(undefined);
+    const signup =
+      options.withSignup === false
+        ? undefined
+        : (options.signup ?? vi.fn().mockResolvedValue(undefined));
+    const reference = { enabled: true, login, signup };
+    const path = initial === 'login' ? AUTH_ROUTE_PATHS.login : AUTH_ROUTE_PATHS.signup;
     return render(
-      <MemoryRouter initialEntries={[AUTH_ROUTE_PATHS.entry]}>
+      <MemoryRouter initialEntries={[path]}>
         <I18nProvider locale="ko">
-          <AuthEntryPage
-            financeReferenceAuth={{
-              enabled: true,
-              login: options.login ?? vi.fn().mockResolvedValue(undefined),
-              signup: options.signup,
-            }}
-          />
+          <Routes>
+            <Route
+              path={AUTH_ROUTE_PATHS.login}
+              element={
+                <AuthEntryPage key="login" screen="login" financeReferenceAuth={reference} />
+              }
+            />
+            <Route
+              path={AUTH_ROUTE_PATHS.signup}
+              element={
+                <AuthEntryPage key="signup" screen="signup" financeReferenceAuth={reference} />
+              }
+            />
+          </Routes>
         </I18nProvider>
       </MemoryRouter>,
     );
   }
 
-  it('shows the signup form only when a signup handler is supplied (flag on, non-PROD)', () => {
-    renderReference({ signup: vi.fn().mockResolvedValue(undefined) });
-    expect(screen.getByTestId('finance-reference-login')).toBeInTheDocument();
-    expect(screen.getByTestId('finance-reference-signup')).toBeInTheDocument();
-  });
+  it('renders login as its own screen with an email field and a link to signup', () => {
+    renderReference('login');
 
-  it('hides signup while keeping password login when no signup handler is supplied', () => {
-    renderReference();
-    expect(screen.getByTestId('finance-reference-login')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: ko.auth.entry.loginHeading }),
+    ).toBeInTheDocument();
+    const email = screen.getByLabelText(ko.auth.entry.referenceUserId);
+    expect(email).toHaveAttribute('type', 'email');
+    expect(email).toHaveAttribute('autocomplete', 'username');
+    expect(screen.getByLabelText(ko.auth.entry.referencePassword)).toHaveAttribute(
+      'autocomplete',
+      'current-password',
+    );
+    expect(screen.getByTestId('finance-reference-login')).toHaveTextContent(
+      ko.auth.entry.referenceAction,
+    );
     expect(screen.queryByTestId('finance-reference-signup')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: ko.auth.entry.goSignup })).toHaveAttribute(
+      'href',
+      AUTH_ROUTE_PATHS.signup,
+    );
   });
 
-  it('creates an account with email and password, then prefills the login ID without signing in', async () => {
+  it('removes internal reference copy and keeps a single test badge', () => {
+    const { container } = renderReference('login');
+    const text = container.textContent ?? '';
+    for (const banned of [
+      '비운영',
+      '합성',
+      '참조',
+      'DEV',
+      '기록 유형 선택',
+      '계속할 화면을 선택하면',
+    ]) {
+      expect(text).not.toContain(banned);
+    }
+    expect(screen.getAllByText(ko.auth.entry.testBadge)).toHaveLength(1);
+  });
+
+  it('renders signup as its own screen with the password rule visible before typing', () => {
+    renderReference('signup');
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: ko.auth.entry.signupHeading }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('finance-reference-login')).not.toBeInTheDocument();
+    const password = screen.getByLabelText(ko.auth.entry.signupPassword);
+    expect(password).toHaveAttribute('autocomplete', 'new-password');
+    expect(password).toHaveAccessibleDescription(ko.auth.entry.signupPasswordRule);
+    expect(screen.getByRole('link', { name: ko.auth.entry.goLogin })).toHaveAttribute(
+      'href',
+      AUTH_ROUTE_PATHS.login,
+    );
+  });
+
+  it('toggles password visibility with aria-pressed on both screens', () => {
+    const first = renderReference('login');
+    const toggle = screen.getByRole('button', { name: ko.auth.entry.showPassword });
+    const password = screen.getByLabelText(ko.auth.entry.referencePassword);
+    expect(password).toHaveAttribute('type', 'password');
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(toggle);
+    expect(password).toHaveAttribute('type', 'text');
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    first.unmount();
+
+    renderReference('signup');
+    const signupToggle = screen.getByRole('button', { name: ko.auth.entry.showPassword });
+    fireEvent.click(signupToggle);
+    expect(screen.getByLabelText(ko.auth.entry.signupPassword)).toHaveAttribute('type', 'text');
+    expect(signupToggle).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('hides the signup link while keeping password login when no signup handler is supplied', () => {
+    renderReference('login', { withSignup: false });
+    expect(screen.getByTestId('finance-reference-login')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: ko.auth.entry.goSignup })).not.toBeInTheDocument();
+  });
+
+  it('shows an unavailable status instead of a signup form when no signup handler is supplied', () => {
+    renderReference('signup', { withSignup: false });
+    expect(screen.queryByTestId('finance-reference-signup')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(ko.auth.entry.unavailable);
+  });
+
+  it('creates an account, then opens login with the new email prefilled and nothing signed in', async () => {
     const signup = vi.fn().mockResolvedValue(undefined);
-    renderReference({ signup });
+    const login = vi.fn().mockResolvedValue(undefined);
+    renderReference('signup', { signup, login });
 
     const signupForm = screen.getByTestId('finance-reference-signup');
     fireEvent.change(within(signupForm).getByLabelText(ko.auth.entry.signupEmail), {
       target: { value: 'dev.account@example.test' },
     });
-    const signupPassword = within(signupForm).getByLabelText(ko.auth.entry.signupPassword);
-    fireEvent.change(signupPassword, { target: { value: 'devpass2026' } });
+    fireEvent.change(within(signupForm).getByLabelText(ko.auth.entry.signupPassword), {
+      target: { value: 'devpass2026' },
+    });
     fireEvent.click(screen.getByTestId('finance-reference-signup-submit'));
 
-    await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent(ko.auth.entry.signupDone),
+    expect(await screen.findByTestId('finance-reference-signup-done')).toHaveTextContent(
+      ko.auth.entry.signupDone,
     );
+    expect(
+      screen.getByRole('heading', { level: 1, name: ko.auth.entry.loginHeading }),
+    ).toBeInTheDocument();
     expect(signup).toHaveBeenCalledWith(
-      {
-        email: 'dev.account@example.test',
-        password: 'devpass2026',
-      },
+      { email: 'dev.account@example.test', password: 'devpass2026' },
       expect.any(AbortSignal),
     );
-    expect(signupPassword).toHaveValue('');
+    expect(login).not.toHaveBeenCalled();
     expect(screen.getByLabelText(ko.auth.entry.referenceUserId)).toHaveValue(
       'dev.account@example.test',
     );
+    expect(screen.getByLabelText(ko.auth.entry.referencePassword)).toHaveValue('');
+  });
+
+  it('logs in with the email typed into the login ID field', async () => {
+    const login = vi.fn().mockResolvedValue(undefined);
+    renderReference('login', { login });
+
+    fireEvent.change(screen.getByLabelText(ko.auth.entry.referenceUserId), {
+      target: { value: 'user@example.test' },
+    });
+    fireEvent.change(screen.getByLabelText(ko.auth.entry.referencePassword), {
+      target: { value: 'devpass2026' },
+    });
+    fireEvent.click(screen.getByTestId('finance-reference-login'));
+
+    await waitFor(() =>
+      expect(login).toHaveBeenCalledWith(
+        { userId: 'user@example.test', password: 'devpass2026' },
+        expect.any(AbortSignal),
+      ),
+    );
+  });
+
+  it('rejects a password over 72 bytes before calling signup and clears the field', async () => {
+    const signup = vi.fn().mockResolvedValue(undefined);
+    renderReference('signup', { signup });
+
+    const signupForm = screen.getByTestId('finance-reference-signup');
+    fireEvent.change(within(signupForm).getByLabelText(ko.auth.entry.signupEmail), {
+      target: { value: 'long@example.test' },
+    });
+    // 25 Hangul syllables = 75 UTF-8 bytes: over the 72-byte ceiling even though it is under 72 chars.
+    const signupPassword = within(signupForm).getByLabelText(ko.auth.entry.signupPassword);
+    fireEvent.change(signupPassword, { target: { value: '가'.repeat(25) } });
+    fireEvent.click(screen.getByTestId('finance-reference-signup-submit'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('finance-reference-signup-message')).toHaveTextContent(
+        ko.auth.entry.signupTooLong,
+      ),
+    );
+    expect(signup).not.toHaveBeenCalled();
+    expect(signupPassword).toHaveValue('');
   });
 
   it('shows the duplicate-account message on 409 and clears the password field', async () => {
     const signup = vi.fn().mockRejectedValue(new FinanceReferenceAuthError('account_exists'));
-    renderReference({ signup });
+    renderReference('signup', { signup });
 
     const signupForm = screen.getByTestId('finance-reference-signup');
     fireEvent.change(within(signupForm).getByLabelText(ko.auth.entry.signupEmail), {
@@ -334,7 +468,7 @@ describe('AuthEntryPage DEV reference panel', () => {
       .fn()
       .mockRejectedValueOnce(new FinanceReferenceAuthError('invalid_request'))
       .mockRejectedValueOnce(new FinanceReferenceAuthError('unavailable'));
-    renderReference({ signup });
+    renderReference('signup', { signup });
 
     const signupForm = screen.getByTestId('finance-reference-signup');
     fireEvent.change(within(signupForm).getByLabelText(ko.auth.entry.signupEmail), {

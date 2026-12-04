@@ -343,7 +343,7 @@ describe('AppRouter', () => {
         );
 
         fireEvent.change(await screen.findByLabelText(ko.auth.entry.referenceUserId), {
-          target: { value: 'synthetic-account-a' },
+          target: { value: 'synthetic-account-a@example.test' },
         });
         fireEvent.change(await screen.findByLabelText(ko.auth.entry.referencePassword), {
           target: { value: 'public-fixture-password' },
@@ -765,10 +765,13 @@ describe('AppRouter', () => {
 });
 
 describe('AppRouter DEV acceptance wiring', () => {
-  function renderEntry(financeReferenceSignup?: FinanceReferenceSignupFn) {
+  function renderEntry(
+    financeReferenceSignup?: FinanceReferenceSignupFn,
+    path: string = AUTH_ROUTE_PATHS.entry,
+  ) {
     const fetchMock = vi.fn<FinanceReferenceFetch>();
     return render(
-      <MemoryRouter initialEntries={[AUTH_ROUTE_PATHS.entry]}>
+      <MemoryRouter initialEntries={[path]}>
         <AppRouter
           financeReferenceAuthEnabled
           financeReferenceSignup={financeReferenceSignup}
@@ -784,10 +787,20 @@ describe('AppRouter DEV acceptance wiring', () => {
     expect(screen.queryByTestId('finance-reference-signup')).not.toBeInTheDocument();
   });
 
-  it('offers DEV account creation inside the reference panel when a signup capability is injected', async () => {
+  it('offers DEV account creation on its own signup screen when a signup capability is injected', async () => {
+    renderEntry(
+      vi.fn<FinanceReferenceSignupFn>(async () => undefined),
+      AUTH_ROUTE_PATHS.signup,
+    );
+    expect(await screen.findByTestId('finance-reference-signup')).toBeInTheDocument();
+    expect(screen.queryByTestId('finance-reference-login')).not.toBeInTheDocument();
+  });
+
+  it('redirects the reference entry to the login screen and keeps login free of signup', async () => {
     renderEntry(vi.fn<FinanceReferenceSignupFn>(async () => undefined));
-    await screen.findByTestId('finance-reference-login');
-    expect(screen.getByTestId('finance-reference-signup')).toBeInTheDocument();
+    expect(await screen.findByTestId('finance-reference-login')).toBeInTheDocument();
+    expect(screen.queryByTestId('finance-reference-signup')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: ko.auth.entry.goSignup })).toBeInTheDocument();
   });
 });
 
@@ -827,7 +840,7 @@ describe('AppRouter DEV Journal create switch on the reference-auth path', () =>
 
   async function signIn() {
     fireEvent.change(await screen.findByLabelText(ko.auth.entry.referenceUserId), {
-      target: { value: 'synthetic-account-a' },
+      target: { value: 'synthetic-account-a@example.test' },
     });
     fireEvent.change(await screen.findByLabelText(ko.auth.entry.referencePassword), {
       target: { value: 'public-fixture-password' },

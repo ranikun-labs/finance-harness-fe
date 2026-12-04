@@ -1,6 +1,6 @@
 import { JournalEditFetchContext } from '@/features/journal-edit/JournalEditContext';
 import { lazy, Suspense, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Route, Routes, useLocation } from 'react-router';
+import { Navigate, Route, Routes, useLocation } from 'react-router';
 
 import { RootRedirect } from '@/app/RootRedirect';
 import { AppShell } from '@/components/layout/AppShell';
@@ -37,6 +37,7 @@ import {
   type FinanceReferenceFetch,
 } from '@/features/auth/financeReferenceAuth';
 import type { FinanceReferenceSignupFn } from '@/features/auth/financeReferenceSignup';
+import type { AuthScreen } from '@/pages/AuthEntryPage';
 import { isDevAcceptanceFlagEnabled } from '@/features/finance-api/devAcceptanceGate';
 
 /** `/:locale` — 공개 웹 브랜치의 base(중첩 상대 경로 파생용). */
@@ -79,21 +80,33 @@ const LazyOnboardingPage = lazy(() =>
 
 function AuthEntryRoute({
   financeReferenceAuth,
+  screen,
 }: {
   financeReferenceAuth?: {
     enabled: boolean;
     login: (credentials: FinanceReferenceCredentials, signal?: AbortSignal) => Promise<void>;
     signup?: FinanceReferenceSignupFn;
   };
+  screen?: AuthScreen;
 }) {
   return (
     <AppLocaleProvider>
       <RouteDocumentTitle />
       <Suspense fallback={<LazyLoadingFallback asMain />}>
-        <LazyAuthEntryPage financeReferenceAuth={financeReferenceAuth} />
+        <LazyAuthEntryPage
+          key={screen ?? 'entry'}
+          financeReferenceAuth={financeReferenceAuth}
+          screen={screen}
+        />
       </Suspense>
     </AppLocaleProvider>
   );
+}
+
+/** DEV reference mode has no provider entry: `/auth` forwards to the login screen, keeping router state. */
+function AuthEntryRedirect() {
+  const location = useLocation();
+  return <Navigate to={AUTH_ROUTE_PATHS.login} replace state={location.state} />;
 }
 
 function JournalNewAuthRequiredRoute({
@@ -263,7 +276,36 @@ export function AppRouter({
           <Route
             path={AUTH_ROUTE_PATHS.entry}
             element={
+              referenceAuthEnabled ? (
+                <AuthEntryRedirect />
+              ) : (
+                <AuthEntryRoute financeReferenceAuth={undefined} />
+              )
+            }
+          />
+          {/* DEV reference 로그인·가입은 서로 다른 화면(route)이다. */}
+          <Route
+            path={AUTH_ROUTE_PATHS.login}
+            element={
               <AuthEntryRoute
+                screen="login"
+                financeReferenceAuth={
+                  referenceAuthEnabled
+                    ? {
+                        enabled: true,
+                        login: (credentials, signal) => financeAuth.login(credentials, signal),
+                        signup: financeReferenceSignup,
+                      }
+                    : undefined
+                }
+              />
+            }
+          />
+          <Route
+            path={AUTH_ROUTE_PATHS.signup}
+            element={
+              <AuthEntryRoute
+                screen="signup"
                 financeReferenceAuth={
                   referenceAuthEnabled
                     ? {

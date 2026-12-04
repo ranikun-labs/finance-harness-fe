@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import type { FormEvent, RefObject } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 
 import { buttonVariants } from '@/components/ui/button';
 import { MAIN_LANDMARK_ID } from '@/constants/layout';
-import { APP_ROUTE_PATHS } from '@/constants/routes';
+import { APP_ROUTE_PATHS, AUTH_ROUTE_PATHS } from '@/constants/routes';
 import type {
   AuthEntryLocationState,
   AuthPresentationDriver,
@@ -21,7 +21,12 @@ import { cn } from '@/lib/utils';
 import { resolveTransient, safeReviewReturn, transientState } from '@/lib/transientNavigation';
 
 type AuthPhase = 'idle' | 'loading' | 'failure' | 'unavailable';
-type SignupPhase = 'idle' | 'loading' | 'done' | 'exists' | 'invalid' | 'unavailable';
+type SignupPhase = 'idle' | 'loading' | 'exists' | 'invalid' | 'tooLong' | 'unavailable';
+/** DEV reference screens. Omitted means the provider-neutral entry (driver CTA). */
+export type AuthScreen = 'login' | 'signup';
+
+/** Same 72-byte ceiling as the FE validator and the platform policy (BCrypt truncates past it). */
+const SIGNUP_PASSWORD_MAX_BYTES = 72;
 
 interface AuthEntryPageProps {
   /** Explicit test/fixture driver. Production composition intentionally omits it. */
@@ -36,8 +41,16 @@ interface AuthEntryPageProps {
       signal?: AbortSignal,
     ) => Promise<void>;
   };
+  /** Which reference screen to render. Omitted means the provider-neutral entry. */
+  screen?: AuthScreen;
   fallbackCancelTarget?: string;
   fallbackCancelLabel?: string;
+}
+
+/** Keys the reference screens pass between login and signup through router state. */
+interface ReferenceNavigationState {
+  prefillUserId?: unknown;
+  signupDone?: unknown;
 }
 
 function readLocationState(value: unknown): AuthEntryLocationState {
@@ -57,24 +70,90 @@ function destinationState(intent: AuthResumeIntent | undefined) {
   };
 }
 
+function PasswordField({
+  label,
+  inputRef,
+  autoComplete,
+  disabled,
+  maxLength,
+  hint,
+  hintId,
+}: {
+  label: string;
+  inputRef: RefObject<HTMLInputElement | null>;
+  autoComplete: string;
+  disabled: boolean;
+  maxLength?: number;
+  hint?: string;
+  hintId?: string;
+}) {
+  const { t } = useTranslation();
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="flex flex-col gap-1 text-sm font-semibold">
+        {label}
+        <span className="relative flex items-center">
+          <input
+            ref={inputRef}
+            type={visible ? 'text' : 'password'}
+            autoComplete={autoComplete}
+            maxLength={maxLength}
+            aria-describedby={hint ? hintId : undefined}
+            className="border-input bg-background focus-visible:ring-ring min-h-11 w-full rounded-md border py-2 pr-16 pl-3 outline-none focus-visible:ring-2"
+            disabled={disabled}
+            required
+          />
+          <button
+            type="button"
+            aria-label={t('auth.entry.showPassword')}
+            aria-pressed={visible}
+            onClick={() => setVisible((current) => !current)}
+            disabled={disabled}
+            className="text-primary focus-visible:ring-ring absolute right-2 min-h-11 px-2 text-xs font-semibold outline-none focus-visible:ring-2"
+          >
+            {t('auth.entry.showPasswordToggle')}
+          </button>
+        </span>
+      </label>
+      {hint && (
+        <p id={hintId} className="text-muted-foreground text-xs leading-5">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /**
  * Provider-neutral Auth Entry presentation seam. Production composition only
  * presents the externally supplied result; without a driver the CTA is inert.
+ * DEV reference mode renders login and signup as separate screens (`screen`).
  */
 export function AuthEntryPage({
   driver,
   financeReferenceAuth,
+  screen,
   fallbackCancelTarget,
   fallbackCancelLabel,
 }: AuthEntryPageProps) {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
+  const rawNavigationState = (location.state ?? {}) as ReferenceNavigationState;
   const locationState =
     resolveTransient<AuthEntryLocationState>(location.state) ?? readLocationState(location.state);
   const intent = locationState.authResumeIntent;
+  const referenceEnabled = financeReferenceAuth?.enabled === true;
+  const referenceScreen: AuthScreen | undefined = referenceEnabled
+    ? (screen ?? 'login')
+    : undefined;
+  const prefillUserId =
+    typeof rawNavigationState.prefillUserId === 'string' ? rawNavigationState.prefillUserId : '';
+  const signupDone = rawNavigationState.signupDone === true;
+
   const [phase, setPhase] = useState<AuthPhase>('idle');
-  const [userId, setUserId] = useState('');
+  const [userId, setUserId] = useState(prefillUserId);
   const [signupPhase, setSignupPhase] = useState<SignupPhase>('idle');
   const [signupEmail, setSignupEmail] = useState('');
   const attemptRef = useRef(0);
@@ -105,7 +184,7 @@ export function AuthEntryPage({
   const targetRoute =
     intent?.targetRoute ??
     (resumeJournalList ? APP_ROUTE_PATHS.journalList : APP_ROUTE_PATHS.appHome);
-  const authUnavailable = !driver && !financeReferenceAuth?.enabled;
+  const authUnavailable = !driver && !referenceEnabled;
 
   function cancel() {
     if (phase === 'loading') return;
@@ -176,6 +255,10 @@ export function AuthEntryPage({
 
     const password = signupPasswordRef.current?.value ?? '';
     if (signupPasswordRef.current) signupPasswordRef.current.value = '';
+    if (new TextEncoder().encode(password).byteLength > SIGNUP_PASSWORD_MAX_BYTES) {
+      setSignupPhase('tooLong');
+      return;
+    }
     const email = signupEmail.trim();
     const controller = new AbortController();
     signupControllerRef.current = controller;
@@ -184,10 +267,12 @@ export function AuthEntryPage({
     void signup({ email, password }, controller.signal)
       .then(() => {
         if (controller.signal.aborted) return;
-        // Account creation does not sign in; prefill the login ID so the user logs in next.
-        setUserId(email);
-        setSignupEmail('');
-        setSignupPhase('done');
+        // Account creation does not sign in. Hand the new ID to the login screen and keep the
+        // original resume intent in router state so the post-login destination is unchanged.
+        navigate(AUTH_ROUTE_PATHS.login, {
+          replace: true,
+          state: { ...(location.state ?? {}), prefillUserId: email, signupDone: true },
+        });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -203,12 +288,132 @@ export function AuthEntryPage({
   }
 
   const signupMessageKey: Partial<Record<SignupPhase, MessageKey>> = {
-    done: 'auth.entry.signupDone',
     exists: 'auth.entry.signupExists',
     invalid: 'auth.entry.signupInvalid',
+    tooLong: 'auth.entry.signupTooLong',
     unavailable: 'auth.entry.signupUnavailable',
   };
   const signupMessage = signupMessageKey[signupPhase];
+
+  const headingText =
+    referenceScreen === 'login'
+      ? t('auth.entry.loginHeading')
+      : referenceScreen === 'signup'
+        ? t('auth.entry.signupHeading')
+        : intent?.recordType === 'investment'
+          ? t('auth.entry.investmentHeading')
+          : intent?.recordType === 'study'
+            ? t('auth.entry.studyHeading')
+            : t('auth.entry.heading');
+
+  const referenceLoginForm = (
+    <>
+      <form onSubmit={beginFinanceReferenceAuth} className="flex flex-col gap-4">
+        <label className="flex flex-col gap-1 text-sm font-semibold">
+          {t('auth.entry.referenceUserId')}
+          <input
+            type="email"
+            autoComplete="username"
+            className="border-input bg-background focus-visible:ring-ring min-h-11 rounded-md border px-3 outline-none focus-visible:ring-2"
+            value={userId}
+            onChange={(event) => setUserId(event.target.value)}
+            disabled={phase === 'loading'}
+            required
+          />
+        </label>
+        <PasswordField
+          label={t('auth.entry.referencePassword')}
+          inputRef={passwordInputRef}
+          autoComplete="current-password"
+          disabled={phase === 'loading'}
+        />
+        <button
+          type="submit"
+          disabled={phase === 'loading'}
+          className={cn(buttonVariants({ size: 'lg' }), 'min-h-11 w-full')}
+          data-testid="finance-reference-login"
+        >
+          {t('auth.entry.referenceAction')}
+        </button>
+      </form>
+      {financeReferenceAuth?.signup && (
+        <p className="text-muted-foreground text-center text-sm">
+          {t('auth.entry.goSignupPrompt')}{' '}
+          <Link
+            to={AUTH_ROUTE_PATHS.signup}
+            state={location.state}
+            replace
+            className="text-primary font-semibold underline-offset-4 hover:underline"
+            data-testid="finance-reference-go-signup"
+          >
+            {t('auth.entry.goSignup')}
+          </Link>
+        </p>
+      )}
+    </>
+  );
+
+  const referenceSignupForm = (
+    <>
+      <form
+        onSubmit={beginFinanceReferenceSignup}
+        aria-label={t('auth.entry.signupHeading')}
+        className="flex flex-col gap-4"
+        data-testid="finance-reference-signup"
+      >
+        <label className="flex flex-col gap-1 text-sm font-semibold">
+          {t('auth.entry.signupEmail')}
+          <input
+            type="email"
+            autoComplete="email"
+            className="border-input bg-background focus-visible:ring-ring min-h-11 rounded-md border px-3 outline-none focus-visible:ring-2"
+            value={signupEmail}
+            onChange={(event) => setSignupEmail(event.target.value)}
+            disabled={signupPhase === 'loading'}
+            required
+          />
+        </label>
+        <PasswordField
+          label={t('auth.entry.signupPassword')}
+          inputRef={signupPasswordRef}
+          autoComplete="new-password"
+          maxLength={SIGNUP_PASSWORD_MAX_BYTES}
+          disabled={signupPhase === 'loading'}
+          hint={t('auth.entry.signupPasswordRule')}
+          hintId="finance-reference-signup-password-rule"
+        />
+        {signupMessage && (
+          <p
+            role="alert"
+            className="text-destructive text-sm leading-6"
+            data-testid="finance-reference-signup-message"
+          >
+            {t(signupMessage)}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={signupPhase === 'loading'}
+          className={cn(buttonVariants({ size: 'lg' }), 'min-h-11 w-full')}
+          data-testid="finance-reference-signup-submit"
+        >
+          {t('auth.entry.signupAction')}
+        </button>
+      </form>
+      <p className="text-muted-foreground text-center text-sm">
+        {t('auth.entry.haveAccountPrompt')}{' '}
+        <Link
+          to={AUTH_ROUTE_PATHS.login}
+          state={location.state}
+          replace
+          className="text-primary font-semibold underline-offset-4 hover:underline"
+          data-testid="finance-reference-go-login"
+        >
+          {t('auth.entry.goLogin')}
+        </Link>
+      </p>
+    </>
+  );
 
   return (
     <div className="bg-muted flex min-h-dvh w-full justify-center px-4 py-6 sm:px-6 sm:py-10">
@@ -231,22 +436,24 @@ export function AuthEntryPage({
 
         <section className="flex flex-1 flex-col justify-center gap-6 px-6 py-10 sm:px-12">
           <div className="flex flex-col gap-3">
-            <p className="text-primary text-xs font-bold tracking-wider uppercase">
-              {t('auth.entry.eyebrow')}
-            </p>
+            {referenceScreen ? (
+              <span className="bg-muted text-muted-foreground w-fit rounded-full px-2 py-0.5 text-xs font-semibold">
+                {t('auth.entry.testBadge')}
+              </span>
+            ) : (
+              <p className="text-primary text-xs font-bold tracking-wider uppercase">
+                {t('auth.entry.eyebrow')}
+              </p>
+            )}
             <h1 className="text-foreground text-2xl leading-tight font-extrabold tracking-tight sm:text-3xl">
-              {intent?.recordType === 'investment'
-                ? t('auth.entry.investmentHeading')
-                : intent?.recordType === 'study'
-                  ? t('auth.entry.studyHeading')
-                  : t('auth.entry.heading')}
+              {headingText}
             </h1>
-            {!authUnavailable && !financeReferenceAuth?.enabled && (
+            {!referenceEnabled && !authUnavailable && (
               <p className="text-muted-foreground text-sm leading-6">
                 {t('auth.entry.description')}
               </p>
             )}
-            {!authUnavailable && (
+            {!authUnavailable && (intent || !referenceEnabled) && (
               <p className="text-muted-foreground text-sm leading-6">
                 {intent ? t('auth.entry.resumeDescription') : t('auth.entry.noIntent')}
               </p>
@@ -264,6 +471,16 @@ export function AuthEntryPage({
             </p>
           )}
 
+          {signupDone && referenceScreen === 'login' && (
+            <p
+              role="status"
+              className="text-sm leading-6"
+              data-testid="finance-reference-signup-done"
+            >
+              {t('auth.entry.signupDone')}
+            </p>
+          )}
+
           {phase === 'failure' && (
             <div
               role="alert"
@@ -277,7 +494,7 @@ export function AuthEntryPage({
                     : 'auth.entry.directFailureDescription',
                 )}
               </p>
-              {!financeReferenceAuth?.enabled && (
+              {!referenceEnabled && (
                 <button
                   type="button"
                   onClick={beginAuth}
@@ -289,7 +506,9 @@ export function AuthEntryPage({
             </div>
           )}
 
-          {(phase === 'unavailable' || authUnavailable) && (
+          {(phase === 'unavailable' ||
+            authUnavailable ||
+            (referenceScreen === 'signup' && !financeReferenceAuth?.signup)) && (
             <p
               role="status"
               aria-live="polite"
@@ -300,103 +519,9 @@ export function AuthEntryPage({
             </p>
           )}
 
-          {financeReferenceAuth?.enabled ? (
-            <>
-              <form onSubmit={beginFinanceReferenceAuth} className="flex flex-col gap-3">
-                <p className="border-border bg-muted rounded-xl border p-3 text-sm">
-                  {t('auth.entry.referenceNotice')}
-                </p>
-                <label className="flex flex-col gap-1 text-sm font-semibold">
-                  {t('auth.entry.referenceUserId')}
-                  <input
-                    autoComplete="username"
-                    className="border-input bg-background min-h-11 rounded-md border px-3"
-                    value={userId}
-                    onChange={(event) => setUserId(event.target.value)}
-                    disabled={phase === 'loading'}
-                    required
-                  />
-                </label>
-                <label className="flex flex-col gap-1 text-sm font-semibold">
-                  {t('auth.entry.referencePassword')}
-                  <input
-                    ref={passwordInputRef}
-                    type="password"
-                    autoComplete="current-password"
-                    className="border-input bg-background min-h-11 rounded-md border px-3"
-                    disabled={phase === 'loading'}
-                    required
-                  />
-                </label>
-                <button
-                  type="submit"
-                  disabled={phase === 'loading'}
-                  className={cn(buttonVariants({ size: 'lg' }), 'min-h-11 w-full')}
-                  data-testid="finance-reference-login"
-                >
-                  {t('auth.entry.referenceAction')}
-                </button>
-              </form>
-              {financeReferenceAuth.signup && (
-                <form
-                  onSubmit={beginFinanceReferenceSignup}
-                  aria-labelledby="finance-reference-signup-heading"
-                  className="border-border flex flex-col gap-3 border-t pt-6"
-                  data-testid="finance-reference-signup"
-                >
-                  <h2 id="finance-reference-signup-heading" className="text-sm font-extrabold">
-                    {t('auth.entry.signupHeading')}
-                  </h2>
-                  <p className="text-muted-foreground text-xs leading-5">
-                    {t('auth.entry.signupNotice')}
-                  </p>
-                  <label className="flex flex-col gap-1 text-sm font-semibold">
-                    {t('auth.entry.signupEmail')}
-                    <input
-                      type="email"
-                      autoComplete="email"
-                      className="border-input bg-background min-h-11 rounded-md border px-3"
-                      value={signupEmail}
-                      onChange={(event) => setSignupEmail(event.target.value)}
-                      disabled={signupPhase === 'loading'}
-                      required
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1 text-sm font-semibold">
-                    {t('auth.entry.signupPassword')}
-                    <input
-                      ref={signupPasswordRef}
-                      type="password"
-                      autoComplete="new-password"
-                      className="border-input bg-background min-h-11 rounded-md border px-3"
-                      disabled={signupPhase === 'loading'}
-                      required
-                    />
-                  </label>
-                  {signupMessage && (
-                    <p
-                      role={signupPhase === 'done' ? 'status' : 'alert'}
-                      className="text-sm leading-6"
-                      data-testid="finance-reference-signup-message"
-                    >
-                      {t(signupMessage)}
-                    </p>
-                  )}
-                  <button
-                    type="submit"
-                    disabled={signupPhase === 'loading'}
-                    className={cn(
-                      buttonVariants({ variant: 'outline', size: 'lg' }),
-                      'min-h-11 w-full',
-                    )}
-                    data-testid="finance-reference-signup-submit"
-                  >
-                    {t('auth.entry.signupAction')}
-                  </button>
-                </form>
-              )}
-            </>
-          ) : driver ? (
+          {referenceScreen === 'login' && referenceLoginForm}
+          {referenceScreen === 'signup' && financeReferenceAuth?.signup && referenceSignupForm}
+          {!referenceScreen && driver ? (
             <div className="flex flex-col gap-3">
               <button
                 type="button"
