@@ -11,7 +11,7 @@ export function PublicHomePage() {
 
   return (
     <section className="mx-auto flex min-h-[70vh] w-full max-w-5xl flex-col justify-center px-6 py-16 sm:px-10 sm:py-24">
-      <div className="max-w-2xl">
+      <div className="mx-auto w-full max-w-[720px]">
         <span className="text-primary border-primary/20 bg-primary/5 mb-6 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-bold">
           <CircleCheckBig aria-hidden="true" className="size-5" />
           {t('common.appName')}
