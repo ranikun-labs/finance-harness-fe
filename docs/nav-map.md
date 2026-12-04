@@ -24,6 +24,8 @@ navigation은 current contract가 아니다.
 | 검토 시작 | `/app` | 판단 전 질문을 시작하는 Primary Surface |
 | 검토 결과 | `/app/ask?ref={opaque-ref}` | 질문은 현재 탭의 메모리에만 보관하는 내부 route. 새로고침 후에는 다시 시작 |
 | 인증 진입 | `/auth` | App Bottom Navigation 없는 provider-neutral public Auth Entry. OAuth-first Product UX를 표현하지만 Shared Identity protocol/callback/session/Gateway는 소유하지 않음 |
+| DEV 참조 로그인 | `/auth/login` | 개발 검증용 reference 로그인 화면. 이메일·비밀번호 입력, 하단에 가입 화면 링크. `/auth`는 이 화면으로 redirect (reference 모드에서만) |
+| DEV 참조 가입 | `/auth/signup` | 개발 검증용 가입 화면. 이메일·비밀번호(규칙 상시 표시), 하단에 로그인 화면 링크. 가입 성공 시 로그인 화면으로 이동 |
 | 온보딩 | `/app/onboarding` | 첫 진입 안내 |
 | 저널 목록/빈 상태 | `/app/journal` | 판단·학습 기록 목록 |
 | 판단 기록/학습 노트 작성 | `/app/journal/new?type=investment\|study` | Direct Entry에서 한 번 선택한 focused editor |
