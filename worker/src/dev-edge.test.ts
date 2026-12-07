@@ -260,6 +260,79 @@ describe('DEV same-origin edge finance method allowlist', () => {
     expect(response.headers.get('allow')).toBeTruthy();
     expect(upstream).not.toHaveBeenCalled();
   });
+
+  it('forwards only the exact dart earnings analysis POST, with bearer and JSON body intact', async () => {
+    const analysisBody = JSON.stringify({ stockCode: '005930' });
+    const upstream = vi.fn(async () => json(200, { status: 200, message: 'ok' }));
+    const response = await handleDevEdgeRequest(
+      browser('/api/finance/dart-earnings/analysis', {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer a-token',
+          'content-type': 'application/json',
+          cookie: 'session=drop-me',
+        },
+        body: analysisBody,
+      }),
+      env,
+      upstream,
+    );
+
+    expect(response.status).toBe(200);
+    expect(upstreamUrl(upstream)).toBe(`${GATEWAY}/api/finance/dart-earnings/analysis`);
+    const init = upstreamInit(upstream);
+    expect(init.method).toBe('POST');
+    const headers = init.headers as Headers;
+    expect(headers.get('authorization')).toBe('Bearer a-token');
+    expect(headers.get('content-type')).toBe('application/json');
+    expect(headers.has('cookie')).toBe(false);
+    expect(await new Response(init.body as ArrayBuffer).text()).toBe(analysisBody);
+  });
+
+  it.each([
+    ['GET', '/api/finance/dart-earnings/analysis'],
+    ['PUT', '/api/finance/dart-earnings/analysis'],
+  ])(
+    'answers %s %s with 405 and Allow: POST without reaching the Gateway',
+    async (method, path) => {
+      const upstream = vi.fn();
+      const response = await handleDevEdgeRequest(browser(path, { method }), env, upstream);
+      expect(response.status).toBe(405);
+      expect(response.headers.get('allow')).toBe('POST');
+      expect(upstream).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    '/api/finance/dart-earnings/analysis/',
+    '/api/finance/dart-earnings/analysis/extra',
+    '/api/finance/dart-earnings',
+    '/api/finance/dart-earnings/analysis%3F',
+    '/API/finance/dart-earnings/analysis',
+    '/api/finance/Dart-earnings/analysis',
+  ])('answers POST %s with JSON 404 and never calls the Gateway', async (path) => {
+    const upstream = vi.fn();
+    const response = await handleDevEdgeRequest(browser(path, { method: 'POST' }), env, upstream);
+    expect(response.status).toBe(404);
+    expect(response.headers.get('content-type')).toContain('application/json');
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    '/api/finance/dart-earnings/%61nalysis',
+    '/api/finance/%64art-earnings/analysis',
+    '/api/finance/dart-earnings%2Fanalysis',
+  ])('answers encoded variant %s with JSON 400 before routing', async (rawUrl) => {
+    const upstream = vi.fn();
+    const response = await handleDevEdgeRequest(
+      rawRequest(`${PUBLIC}${rawUrl}`, 'POST'),
+      env,
+      upstream,
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ status: 400, message: 'Invalid request path.' });
+    expect(upstream).not.toHaveBeenCalled();
+  });
 });
 
 describe('DEV same-origin edge API proxy', () => {
