@@ -547,6 +547,35 @@ export interface Messages {
     stage: { fetch: string; normalize: string; calculate: string };
     stageStatus: { pending: string; running: string; done: string; failed: string };
     retry: string;
+    pageTitle: string;
+    query: {
+      title: string;
+      stockCode: string;
+      stockCodeHint: string;
+      bsnsYear: string;
+      period: string;
+      basis: string;
+      submit: string;
+      loading: string;
+      resultTitle: string;
+      companyLabel: string;
+      invalidStockCode: string;
+      invalidYear: string;
+      networkError: string;
+      httpError: string;
+      malformedResponse: string;
+      periodOption: { Q1: string; H1: string; Q3: string; ANNUAL: string };
+      basisOption: { consolidated: string; separate: string };
+    };
+    interpretation: {
+      title: string;
+      hidden: {
+        SKIPPED: string;
+        UNAVAILABLE: string;
+        OMITTED_NUMERIC_MISMATCH: string;
+        OMITTED_POLICY_VIOLATION: string;
+      };
+    };
     resultStatus: {
       OK: string;
       NO_DATA: string;
@@ -559,6 +588,7 @@ export interface Messages {
       PARTIAL: string;
       UNSUPPORTED_CURRENCY: string;
       UPSTREAM_MAINTENANCE: string;
+      DATA_SOURCE_NOT_CONFIGURED: string;
     };
     demoNotice: string;
     unitEok: string;

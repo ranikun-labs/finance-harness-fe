@@ -789,6 +789,8 @@ export const ko: Messages = {
       UNSUPPORTED_CURRENCY: '이 기업의 통화는 지원하지 않아 수치를 표시하지 않았습니다.',
       UPSTREAM_MAINTENANCE:
         '공시 원천이 점검 중이라 수치를 표시하지 않았습니다. 잠시 후 다시 시도해 주세요.',
+      DATA_SOURCE_NOT_CONFIGURED:
+        '공시 조회 설정이 없어 조회하지 않았습니다. 수치는 표시하지 않습니다.',
     },
     demoNotice: '예시 데이터입니다. 실데이터 연결은 별도 작업(RPL-300)에서 합니다.',
     unitEok: '억 원',
@@ -797,5 +799,36 @@ export const ko: Messages = {
     periodUnknown: '{{year}} 분기 미확인',
     reportName: '보고서',
     unitPercent: '%',
+    pageTitle: '기업 실적 조회',
+    query: {
+      title: '조회 조건',
+      stockCode: '종목코드',
+      stockCodeHint: '숫자 6자리',
+      bsnsYear: '회계연도',
+      period: '기간',
+      basis: '재무제표 기준',
+      submit: '조회하기',
+      loading: '공시 자료를 조회하고 있습니다.',
+      resultTitle: '{{code}} 조회 결과',
+      companyLabel: '종목코드 {{code}}',
+      invalidStockCode: '종목코드는 숫자 6자리로 입력해 주세요.',
+      invalidYear: '회계연도는 2015~2100 사이로 입력해 주세요.',
+      networkError: '네트워크 오류로 조회하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+      httpError: '조회 요청이 처리되지 않았습니다. 잠시 후 다시 시도해 주세요.',
+      malformedResponse: '응답 형식을 확인할 수 없어 결과를 표시하지 않습니다.',
+      periodOption: { Q1: '1분기', H1: '반기', Q3: '3분기', ANNUAL: '연간' },
+      basisOption: { consolidated: '연결', separate: '별도' },
+    },
+    interpretation: {
+      title: '계산값 설명',
+      hidden: {
+        SKIPPED: '이 결과는 설명 문장을 만들지 않았습니다. 수치는 위 표를 확인하세요.',
+        UNAVAILABLE: '설명 문장을 만들지 못했습니다. 수치는 위 표를 확인하세요.',
+        OMITTED_NUMERIC_MISMATCH:
+          '설명 문장에 계산되지 않은 숫자가 있어 버렸습니다. 수치는 위 표를 확인하세요.',
+        OMITTED_POLICY_VIOLATION:
+          '설명 문장에 투자 권유 표현이 있어 버렸습니다. 수치는 위 표를 확인하세요.',
+      },
+    },
   },
 };

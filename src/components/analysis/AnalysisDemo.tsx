@@ -19,11 +19,14 @@ import type {
   DartPeriodFigures,
   RetrievalStep,
 } from '@/features/analysis/types';
+
+/** 데모는 현재 기간이 있는 예시만 다룬다. 실데이터 화면은 `DartEarningsResult`를 쓴다. */
+export type DemoAnalysis = DartEarningsAnalysis & { current: DartPeriodFigures };
 import { useTranslation } from '@/i18n/I18nContext';
 
 interface AnalysisDemoProps {
   companyName: string;
-  result: DartEarningsAnalysis;
+  result: DemoAnalysis;
   steps: RetrievalStep[];
   claims: AnalysisClaim[];
 }
@@ -49,6 +52,7 @@ export function AnalysisDemo({
   const [steps, setSteps] = useState(initialSteps);
   const periods = orderedPeriods(result);
   const current = result.current;
+  const basis = result.request.basis ?? 'CONSOLIDATED';
   // 퍼센트 계산은 전체 OK일 때만 보인다. PARTIAL은 있는 값만 보이고 퍼센트는 미확인이다.
   const resultOk = result.status === 'OK';
   const unavailable = t('analysis.noValue');
@@ -57,11 +61,15 @@ export function AnalysisDemo({
   const metricProfit = `${t('analysis.metricOperatingIncome')} (${t('analysis.unitEok')})`;
 
   // 퍼센트는 기준 기간이 모두 OK일 때만 보인다. 전년 대비 수치는 전년 동기 기간이 OK여야 한다.
-  const marginText = resultOk ? formatPct(result.operatingMarginPct, current) : null;
-  const qoqText = resultOk
-    ? formatPct(result.revenueQoqPct, current, result.previousQuarter)
+  const marginText = resultOk
+    ? formatPct(result.metrics?.operatingMarginPct ?? null, current)
     : null;
-  const yoyText = resultOk ? formatPct(result.revenueYoyPct, current, result.priorYear) : null;
+  const qoqText = resultOk
+    ? formatPct(result.metrics?.revenueQoqPct ?? null, current, result.previousQuarter)
+    : null;
+  const yoyText = resultOk
+    ? formatPct(result.metrics?.revenueYoyPct ?? null, current, result.priorYear)
+    : null;
 
   const timeline: DisclosureTimelineItem[] = periods
     .filter((p) => p.rceptNo != null)
@@ -94,9 +102,7 @@ export function AnalysisDemo({
           label={`${t('analysis.colOperatingMargin')} · ${periodText(current)}`}
           value={marginText}
           caption={t(
-            current.basis === 'CONSOLIDATED'
-              ? 'analysis.basis.consolidated'
-              : 'analysis.basis.separate',
+            basis === 'CONSOLIDATED' ? 'analysis.basis.consolidated' : 'analysis.basis.separate',
           )}
           unavailableLabel={unavailable}
         />
@@ -116,7 +122,7 @@ export function AnalysisDemo({
 
       <Card className="p-5">
         <h2 className="type-section-title m-0 mb-4">{t('analysis.tableTitle')}</h2>
-        <FinancialComparisonTable companyName={companyName} periods={periods} />
+        <FinancialComparisonTable companyName={companyName} periods={periods} basis={basis} />
       </Card>
 
       <Card className="grid grid-cols-1 gap-6 p-5 md:grid-cols-2">
@@ -143,7 +149,7 @@ export function AnalysisDemo({
           receiptNumber={current.rceptNo}
           receiptDate={current.rceptDate}
           sourceUrl={current.originalUrl}
-          retrievedAt={result.retrievedAtKst}
+          retrievedAt={result.retrievedAtKst ?? ''}
         />
       </Card>
 

@@ -49,6 +49,11 @@ const LazyTabLayout = lazy(() =>
 const LazyAskPage = lazy(() =>
   import('@/pages/AskPage').then(({ AskPage }) => ({ default: AskPage })),
 );
+const LazyDartEarningsPage = lazy(() =>
+  import('@/pages/DartEarningsPage').then(({ DartEarningsPage }) => ({
+    default: DartEarningsPage,
+  })),
+);
 const LazyAuthEntryPage = lazy(() =>
   import('@/pages/AuthEntryPage').then(({ AuthEntryPage }) => ({ default: AuthEntryPage })),
 );
@@ -341,6 +346,10 @@ export function AppRouter({
               <Route
                 path={toRelativeUnder(APP_BASE, APP_ROUTE_PATHS.ask)}
                 element={<LazyAskPage />}
+              />
+              <Route
+                path={toRelativeUnder(APP_BASE, APP_ROUTE_PATHS.analysis)}
+                element={<LazyDartEarningsPage />}
               />
               <Route
                 path={toRelativeUnder(APP_BASE, APP_ROUTE_PATHS.journalList)}

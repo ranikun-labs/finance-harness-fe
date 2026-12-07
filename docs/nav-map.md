@@ -31,6 +31,7 @@ navigation은 current contract가 아니다.
 | 판단 기록/학습 노트 작성 | `/app/journal/new?type=investment\|study` | Direct Entry에서 한 번 선택한 focused editor |
 | 저널 상세 | `/app/journal/:id` | 저장된 원래 기록의 읽기 전용 view |
 | 복기 | `/app/journal/:id/review` | 원래 기록을 바꾸지 않고 별도 복기를 작성하는 view |
+| 기업 실적 조회 | `/app/analysis` | 종목코드·회계연도·기간으로 BE 실적 질의 결과(수치·출처·면책)를 확인하는 내부 route. Primary 탭이 아니며 메뉴 진입 링크는 아직 없다(직접 URL). RPL-300 1단계 |
 
 공개 웹 `/:locale/*`와 루트 `/`→`/ko` 경계는
 [`docs/route-architecture.md`](./route-architecture.md)를 따른다.
