@@ -520,6 +520,37 @@ export interface Messages {
     };
     notFound: { heading: string; description: string; backHome: string };
   };
+  analysis: {
+    tableTitle: string;
+    tableCaption: string;
+    colPeriod: string;
+    colRevenue: string;
+    colOperatingIncome: string;
+    colOperatingMargin: string;
+    colQoq: string;
+    colYoy: string;
+    noValue: string;
+    chartTitle: string;
+    chartAria: string;
+    metricRevenue: string;
+    metricOperatingIncome: string;
+    basis: { consolidated: string; separate: string };
+    reportStatus: { preliminary: string; confirmed: string };
+    claimKind: { fact: string; calculation: string; interpretation: string };
+    sourceTitle: string;
+    receiptNumber: string;
+    receiptDate: string;
+    openSource: string;
+    retrievedAt: string;
+    timelineTitle: string;
+    progressTitle: string;
+    stage: { fetch: string; normalize: string; calculate: string };
+    stageStatus: { pending: string; running: string; done: string; failed: string };
+    retry: string;
+    demoNotice: string;
+    unitEok: string;
+    unitPercent: string;
+  };
 }
 
 type DotPaths<T> = {
