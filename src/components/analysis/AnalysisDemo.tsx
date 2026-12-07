@@ -11,7 +11,7 @@ import { MetricBarChart } from '@/components/analysis/MetricBarChart';
 import { RetrievalProgress } from '@/components/analysis/RetrievalProgress';
 import { SourceBlock } from '@/components/analysis/SourceBlock';
 import { Card } from '@/components/ui/card';
-import { formatKrwEok, formatPct } from '@/features/analysis/format';
+import { figureKrw, formatEok, formatPct, krwToEok, periodParts } from '@/features/analysis/format';
 import type {
   AnalysisClaim,
   DartEarningsAnalysis,
@@ -27,20 +27,16 @@ interface AnalysisDemoProps {
   claims: AnalysisClaim[];
 }
 
-/** 스키마의 기간 순서: 전년 동기 → 직전 분기 → 현재. 없는 기간은 뺀다. */
+/** 스키마의 기간 순서: 전년 동기 → 직전 분기 → 현재. `null`(조회되지 않음)인 기간은 뺀다. */
 function orderedPeriods(result: DartEarningsAnalysis): DartPeriodFigures[] {
   return [result.priorYear, result.previousQuarter, result.current].filter(
-    (p): p is DartPeriodFigures => p !== undefined,
+    (p): p is DartPeriodFigures => p != null,
   );
-}
-
-function shortLabel(figures: DartPeriodFigures): string {
-  return `${figures.bsnsYear} ${figures.period}`;
 }
 
 /**
  * 분석 결과 화면 조합 예시(데모). 라우트에는 연결하지 않는다.
- * 계산은 여기서 하지 않으며, 값은 스키마의 `*Pct`·원 단위 값을 표시 단위로만 바꾼다.
+ * 계산은 하지 않는다. 원 단위 → 억 원 표시 변환과 결측 처리(`null` → 미확인)만 한다.
  */
 export function AnalysisDemo({
   companyName,
@@ -51,32 +47,36 @@ export function AnalysisDemo({
   const { t } = useTranslation();
   const [steps, setSteps] = useState(initialSteps);
   const periods = orderedPeriods(result);
-  const resultOk = result.status === 'OK';
   const current = result.current;
-  const confirmed = (text: string | null) => (resultOk ? text : null);
+  const resultOk = result.status === 'OK';
+  const unavailable = t('analysis.noValue');
+  const periodText = (figures: DartPeriodFigures) =>
+    t('analysis.periodLabel', periodParts(figures));
+  const metricRevenue = `${t('analysis.metricRevenue')} (${t('analysis.unitEok')})`;
+  const metricProfit = `${t('analysis.metricOperatingIncome')} (${t('analysis.unitEok')})`;
+
+  // 퍼센트는 기준 기간이 모두 OK일 때만 보인다. 전년 대비 수치는 전년 동기 기간이 OK여야 한다.
+  const marginText = resultOk ? formatPct(result.operatingMarginPct, current) : null;
+  const qoqText = resultOk
+    ? formatPct(result.revenueQoqPct, current, result.previousQuarter)
+    : null;
+  const yoyText = resultOk ? formatPct(result.revenueYoyPct, current, result.priorYear) : null;
 
   const timeline: DisclosureTimelineItem[] = periods
-    .filter((p) => p.rceptNo)
+    .filter((p) => p.rceptNo != null)
     .map((p) => ({
+      title: periodText(p),
+      reportName: p.reportedPeriodLabel,
       receiptNumber: p.rceptNo ?? '',
       receiptDate: p.rceptDate,
-      title: p.reportedPeriodLabel ?? shortLabel(p),
       sourceUrl: p.originalUrl,
     }));
 
-  const revenueItems = periods.map((p) => ({
-    label: shortLabel(p),
-    value: p.status === 'OK' && p.revenueKrw !== undefined ? p.revenueKrw / 100_000_000 : null,
-  }));
-  const profitItems = periods.map((p) => ({
-    label: shortLabel(p),
-    value:
-      p.status === 'OK' && p.operatingProfitKrw !== undefined
-        ? p.operatingProfitKrw / 100_000_000
-        : null,
-  }));
-  const formatEok = (v: number) => formatKrwEok(v * 100_000_000) ?? '';
-  const unavailable = t('analysis.noValue');
+  const chartItems = (field: 'revenueKrw' | 'operatingProfitKrw') =>
+    periods.map((p) => ({
+      label: periodText(p),
+      value: krwToEok(figureKrw(p, field)),
+    }));
 
   return (
     <div className="flex flex-col gap-6">
@@ -90,8 +90,8 @@ export function AnalysisDemo({
 
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <KpiCard
-          label={`${t('analysis.colOperatingMargin')} · ${shortLabel(current)}`}
-          value={confirmed(formatPct(result.operatingMarginPct))}
+          label={`${t('analysis.colOperatingMargin')} · ${periodParts(current).year} ${periodParts(current).quarter}`}
+          value={marginText}
           caption={t(
             current.basis === 'CONSOLIDATED'
               ? 'analysis.basis.consolidated'
@@ -101,14 +101,14 @@ export function AnalysisDemo({
         />
         <KpiCard
           label={`${t('analysis.colQoq')} · ${t('analysis.metricRevenue')}`}
-          value={confirmed(formatPct(result.revenueQoqPct))}
-          caption={shortLabel(current)}
+          value={qoqText}
+          caption={periodText(current)}
           unavailableLabel={unavailable}
         />
         <KpiCard
           label={`${t('analysis.colYoy')} · ${t('analysis.metricRevenue')}`}
-          value={confirmed(formatPct(result.revenueYoyPct))}
-          caption={shortLabel(current)}
+          value={yoyText}
+          caption={periodText(current)}
           unavailableLabel={unavailable}
         />
       </section>
@@ -120,16 +120,16 @@ export function AnalysisDemo({
 
       <Card className="grid grid-cols-1 gap-6 p-5 md:grid-cols-2">
         <MetricBarChart
-          title={t('analysis.chartTitle', { metric: t('analysis.metricRevenue') })}
-          description={t('analysis.chartAria', { metric: t('analysis.metricRevenue') })}
-          items={revenueItems}
+          title={t('analysis.chartTitle', { metric: metricRevenue })}
+          description={t('analysis.chartAria', { metric: metricRevenue })}
+          items={chartItems('revenueKrw')}
           formatValue={formatEok}
           unavailableLabel={unavailable}
         />
         <MetricBarChart
-          title={t('analysis.chartTitle', { metric: t('analysis.metricOperatingIncome') })}
-          description={t('analysis.chartAria', { metric: t('analysis.metricOperatingIncome') })}
-          items={profitItems}
+          title={t('analysis.chartTitle', { metric: metricProfit })}
+          description={t('analysis.chartAria', { metric: metricProfit })}
+          items={chartItems('operatingProfitKrw')}
           formatValue={formatEok}
           unavailableLabel={unavailable}
         />
@@ -138,6 +138,7 @@ export function AnalysisDemo({
       <Card className="p-5">
         <h2 className="type-section-title m-0 mb-4">{t('analysis.sourceTitle')}</h2>
         <SourceBlock
+          reportName={current.reportedPeriodLabel}
           receiptNumber={current.rceptNo}
           receiptDate={current.rceptDate}
           sourceUrl={current.originalUrl}
@@ -158,8 +159,8 @@ export function AnalysisDemo({
         <RetrievalProgress
           steps={steps}
           onRetry={(step) =>
-            setSteps((current) =>
-              current.map((s) => (s.stage === step.stage ? { ...s, status: 'running' } : s)),
+            setSteps((list) =>
+              list.map((s) => (s.stage === step.stage ? { ...s, status: 'running' } : s)),
             )
           }
         />

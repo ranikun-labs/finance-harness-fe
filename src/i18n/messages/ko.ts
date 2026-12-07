@@ -788,6 +788,8 @@ export const ko: Messages = {
     },
     demoNotice: '예시 데이터입니다. 실데이터 연결은 별도 작업(RPL-300)에서 합니다.',
     unitEok: '억 원',
+    periodLabel: '{{year}} {{quarter}} ({{months}}개월)',
+    reportName: '보고서',
     unitPercent: '%',
   },
 };

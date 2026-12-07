@@ -804,6 +804,8 @@ export const en: Messages = {
     },
     demoNotice: 'Sample data. Live data connection is handled separately (RPL-300).',
     unitEok: 'KRW 100M',
+    periodLabel: '{{year}} {{quarter}} ({{months}} mo)',
+    reportName: 'Report',
     unitPercent: '%',
   },
 };
