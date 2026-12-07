@@ -99,7 +99,7 @@ export const en: Messages = {
       goSignup: 'Sign up',
       haveAccountPrompt: 'Already have an account?',
       goLogin: 'Log in',
-      signupDone: 'Your account is ready. Log in with your email and password.',
+      signupDone: 'Signup request processed. Sign in using the form above.',
       signupTooLong: 'The password is too long.',
       signupExists: 'An account with this email already exists.',
       signupInvalid: 'Check the email and password format.',

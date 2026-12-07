@@ -12,8 +12,8 @@ const callsOf = (page: Page): Promise<Call[]> =>
 
 async function signInAndOpenDetail(page: Page) {
   await page.goto(HARNESS);
-  await page.getByLabel(ko.auth.entry.referenceUserId).fill('fixture-user');
-  await page.getByLabel(ko.auth.entry.referencePassword).fill('fixture-password');
+  await page.getByLabel(ko.auth.entry.referenceUserId).fill('fixture-user@example.test');
+  await page.getByLabel(ko.auth.entry.referencePassword, { exact: true }).fill('fixture-password');
   await page.getByTestId('finance-reference-login').click();
   await page.getByRole('link', { name: ko.nav.journal }).first().click();
   await page
@@ -80,8 +80,8 @@ for (const viewport of [
 test('삭제한 기록은 목록 끝의 텍스트 링크이고 복원 버튼은 44 이상이다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(HARNESS);
-  await page.getByLabel(ko.auth.entry.referenceUserId).fill('fixture-user');
-  await page.getByLabel(ko.auth.entry.referencePassword).fill('fixture-password');
+  await page.getByLabel(ko.auth.entry.referenceUserId).fill('fixture-user@example.test');
+  await page.getByLabel(ko.auth.entry.referencePassword, { exact: true }).fill('fixture-password');
   await page.getByTestId('finance-reference-login').click();
   await page
     .getByRole('button', { name: ko.nav.journal })
