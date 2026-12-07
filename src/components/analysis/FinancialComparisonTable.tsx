@@ -1,13 +1,15 @@
 import { Badge } from '@/components/ui/badge';
 import { usePeriodText } from '@/components/analysis/usePeriodText';
 import { figureKrw, formatEok, krwToEok } from '@/features/analysis/format';
-import type { DartPeriodFigures } from '@/features/analysis/types';
+import type { DartBasis, DartPeriodFigures } from '@/features/analysis/types';
 import { useTranslation } from '@/i18n/I18nContext';
 
 interface FinancialComparisonTableProps {
   companyName: string;
   /** 비교할 기간 목록(전년 동기 → 직전 분기 → 현재 순). 조회되지 않은 기간은 호출부가 뺀다. */
   periods: DartPeriodFigures[];
+  /** 연결/별도 구분. 기간 객체에는 없고 요청값(`request.basis`)에서 온다. */
+  basis: DartBasis;
 }
 
 /** 결측·비-OK 기간은 0이 아니라 "미확인"으로 둔다. 원 단위 → 억 원 변환만 한다. */
@@ -24,7 +26,11 @@ function useFigureText() {
  * 두 형태는 같은 데이터를 쓰며, 스크린리더에는 현재 보이는 형태만 노출된다(`hidden`은 접근성 트리에서 제외).
  * 순이익 행은 스키마에 없으므로 만들지 않는다.
  */
-export function FinancialComparisonTable({ companyName, periods }: FinancialComparisonTableProps) {
+export function FinancialComparisonTable({
+  companyName,
+  periods,
+  basis,
+}: FinancialComparisonTableProps) {
   const { t } = useTranslation();
   const figureText = useFigureText();
   const periodText = usePeriodText();
@@ -43,7 +49,7 @@ export function FinancialComparisonTable({ companyName, periods }: FinancialComp
               {periodText(figures)}{' '}
               <Badge tone="neutral">
                 {t(
-                  figures.basis === 'CONSOLIDATED'
+                  basis === 'CONSOLIDATED'
                     ? 'analysis.basis.consolidated'
                     : 'analysis.basis.separate',
                 )}
@@ -88,7 +94,7 @@ export function FinancialComparisonTable({ companyName, periods }: FinancialComp
                   <span className="mt-1 flex flex-wrap gap-1">
                     <Badge tone="neutral">
                       {t(
-                        figures.basis === 'CONSOLIDATED'
+                        basis === 'CONSOLIDATED'
                           ? 'analysis.basis.consolidated'
                           : 'analysis.basis.separate',
                       )}

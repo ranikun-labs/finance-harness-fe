@@ -12,13 +12,12 @@ import type {
  */
 const dartLink = (receiptNo: string) => `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${receiptNo}`;
 
-const current: DartPeriodFigures = {
+export const DEMO_CURRENT: DartPeriodFigures = {
   status: 'OK',
   bsnsYear: 2026,
   period: 'Q3',
   valueScope: 'QUARTER_3M',
   fiscalQuarter: 'Q3',
-  basis: 'CONSOLIDATED',
   reportedPeriodLabel: '분기보고서 (2026.09)',
   rceptNo: '20261114000002',
   rceptDate: '2026-11-14',
@@ -28,13 +27,12 @@ const current: DartPeriodFigures = {
   notes: [],
 };
 
-const previousQuarter: DartPeriodFigures = {
+export const DEMO_PREVIOUS_QUARTER: DartPeriodFigures = {
   status: 'OK',
   bsnsYear: 2026,
   period: 'H1',
   valueScope: 'QUARTER_3M',
   fiscalQuarter: 'Q2',
-  basis: 'CONSOLIDATED',
   reportedPeriodLabel: '반기보고서 (2026.06)',
   rceptNo: '20260814000001',
   rceptDate: '2026-08-14',
@@ -45,13 +43,12 @@ const previousQuarter: DartPeriodFigures = {
 };
 
 /** 전년 동기 공시가 없는 상황을 보여준다. 전년 대비 수치도 함께 `null`이다. */
-const priorYear: DartPeriodFigures = {
+export const DEMO_PRIOR_YEAR: DartPeriodFigures = {
   status: 'NO_DATA',
   bsnsYear: 2025,
   period: 'Q3',
   valueScope: 'QUARTER_3M',
   fiscalQuarter: 'Q3',
-  basis: 'CONSOLIDATED',
   reportedPeriodLabel: null,
   rceptNo: null,
   rceptDate: null,
@@ -61,21 +58,26 @@ const priorYear: DartPeriodFigures = {
   notes: ['전년 동기 공시 데이터가 없습니다.'],
 };
 
-export const DEMO_ANALYSIS: DartEarningsAnalysis = {
+/** 예시 결과. `status`는 `current.status`와 같다(계약 규칙). 해석 영역은 건너뛴 상태로 둔다. */
+export const DEMO_ANALYSIS: DartEarningsAnalysis & { current: DartPeriodFigures } = {
   status: 'OK',
-  corpCode: null,
+  disclaimer: '예시 데이터입니다. 실제 공시 수치가 아니며 투자 권유가 아닙니다.',
+  request: { stockCode: '000000', bsnsYear: 2026, period: 'Q3', basis: 'CONSOLIDATED' },
   currency: 'KRW',
   disclosureStatus: 'CONFIRMED',
-  current,
-  previousQuarter,
-  priorYear,
-  operatingMarginPct: -1.82,
-  revenueQoqPct: -4.4,
-  operatingProfitQoqPct: null,
-  revenueYoyPct: null,
-  operatingProfitYoyPct: null,
+  current: DEMO_CURRENT,
+  previousQuarter: DEMO_PREVIOUS_QUARTER,
+  priorYear: DEMO_PRIOR_YEAR,
+  metrics: {
+    operatingMarginPct: -1.82,
+    revenueQoqPct: -4.4,
+    operatingProfitQoqPct: null,
+    revenueYoyPct: null,
+    operatingProfitYoyPct: null,
+  },
   notes: ['예시 데이터입니다.'],
   retrievedAtKst: '2026-12-07T10:30:00+09:00',
+  interpretation: { status: 'SKIPPED', text: null },
 };
 
 export const DEMO_CLAIMS: AnalysisClaim[] = [

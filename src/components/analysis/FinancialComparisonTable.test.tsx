@@ -2,20 +2,16 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { FinancialComparisonTable } from '@/components/analysis/FinancialComparisonTable';
-import { DEMO_ANALYSIS } from '@/features/analysis/demoData';
+import { DEMO_CURRENT, DEMO_PREVIOUS_QUARTER, DEMO_PRIOR_YEAR } from '@/features/analysis/demoData';
 import { I18nProvider } from '@/i18n/I18nContext';
 
 const COMPANY = '예시 기업 A';
-const periods = [
-  DEMO_ANALYSIS.priorYear,
-  DEMO_ANALYSIS.previousQuarter,
-  DEMO_ANALYSIS.current,
-].filter((p): p is NonNullable<typeof p> => p != null);
+const periods = [DEMO_PRIOR_YEAR, DEMO_PREVIOUS_QUARTER, DEMO_CURRENT];
 
 function renderTable(list = periods, locale: 'ko' | 'en' = 'ko') {
   return render(
     <I18nProvider locale={locale}>
-      <FinancialComparisonTable companyName={COMPANY} periods={list} />
+      <FinancialComparisonTable companyName={COMPANY} periods={list} basis="CONSOLIDATED" />
     </I18nProvider>,
   );
 }
@@ -54,7 +50,7 @@ describe('FinancialComparisonTable (RPL-298 스키마)', () => {
   });
 
   it('조회되지 않은 기간(null)은 행을 만들지 않고 크래시하지 않는다', () => {
-    renderTable([DEMO_ANALYSIS.current]);
+    renderTable([DEMO_CURRENT]);
     const table = screen.getByRole('table', { name: `${COMPANY} 분기 실적 비교표` });
     expect(within(table).getAllByRole('rowheader')).toHaveLength(1);
   });

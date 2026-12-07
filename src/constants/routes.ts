@@ -45,6 +45,8 @@ export const APP_ROUTE_PATHS = {
   appHome: APP_BASE,
   onboarding: `${APP_BASE}/onboarding`,
   ask: `${APP_BASE}/ask`,
+  /** 기업 실적 조회(RPL-300). Primary IA 탭이 아니며 검토 흐름의 내부 route다. */
+  analysis: `${APP_BASE}/analysis`,
   journalList: `${APP_BASE}/journal`,
   journalNew: `${APP_BASE}/journal/new`,
   journalDetail: `${APP_BASE}/journal/:id`,

@@ -61,13 +61,20 @@ export function periodLabelParts(figures: DartPeriodFigures): PeriodLabelParts {
 }
 
 /**
- * 출처 링크 허용 목록. https이고 호스트가 dart.fss.or.kr인 URL만 그대로 돌려준다. 그 밖은 `null`(링크 없음).
+ * 출처 링크 허용 목록. https이고 호스트가 dart.fss.or.kr인 URL만 돌려준다(정규화된 `href`).
+ * userinfo(`user@`)와 명시 포트는 거부한다. 그 밖은 `null`(링크 없음).
  */
 export function safeSourceUrl(url: string | null): string | null {
   if (!url) return null;
   try {
     const parsed = new URL(url);
-    return parsed.protocol === 'https:' && parsed.hostname === DART_HOST ? url : null;
+    const allowed =
+      parsed.protocol === 'https:' &&
+      parsed.hostname === DART_HOST &&
+      parsed.username === '' &&
+      parsed.password === '' &&
+      parsed.port === '';
+    return allowed ? parsed.href : null;
   } catch {
     return null;
   }

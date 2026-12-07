@@ -805,6 +805,8 @@ export const en: Messages = {
       UNSUPPORTED_CURRENCY: "This company's currency is not supported, so no figures are shown.",
       UPSTREAM_MAINTENANCE:
         'The disclosure source is under maintenance, so no figures are shown. Please try again later.',
+      DATA_SOURCE_NOT_CONFIGURED:
+        'The disclosure lookup is not configured, so no lookup was made. No figures are shown.',
     },
     demoNotice: 'Sample data. Live data connection is handled separately (RPL-300).',
     unitEok: 'KRW 100M',
@@ -813,5 +815,36 @@ export const en: Messages = {
     periodUnknown: '{{year}} quarter unconfirmed',
     reportName: 'Report',
     unitPercent: '%',
+    pageTitle: 'Company earnings lookup',
+    query: {
+      title: 'Lookup conditions',
+      stockCode: 'Stock code',
+      stockCodeHint: '6 digits',
+      bsnsYear: 'Fiscal year',
+      period: 'Period',
+      basis: 'Financial statement basis',
+      submit: 'Look up',
+      loading: 'Looking up disclosure data.',
+      resultTitle: 'Result for {{code}}',
+      companyLabel: 'Stock code {{code}}',
+      invalidStockCode: 'Enter a 6-digit stock code.',
+      invalidYear: 'Enter a fiscal year between 2015 and 2100.',
+      networkError: 'Could not reach the lookup service. Please try again later.',
+      httpError: 'The lookup request was not processed. Please try again later.',
+      malformedResponse: 'The response format could not be verified, so no result is shown.',
+      periodOption: { Q1: 'Q1', H1: 'H1', Q3: 'Q3', ANNUAL: 'Annual' },
+      basisOption: { consolidated: 'Consolidated', separate: 'Separate' },
+    },
+    interpretation: {
+      title: 'Explanation of computed values',
+      hidden: {
+        SKIPPED: 'No explanation was generated for this result. See the table above for figures.',
+        UNAVAILABLE: 'The explanation could not be generated. See the table above for figures.',
+        OMITTED_NUMERIC_MISMATCH:
+          'The explanation contained a number that was not computed, so it was removed. See the table above.',
+        OMITTED_POLICY_VIOLATION:
+          'The explanation contained investment advice wording, so it was removed. See the table above.',
+      },
+    },
   },
 };
