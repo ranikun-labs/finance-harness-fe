@@ -1,4 +1,4 @@
-import { FINANCE_API_BASE } from '@/features/finance-api/financeApiBase';
+import { FINANCE_DART_EARNINGS_ANALYSIS_PATH } from '@/features/finance-api/financeApiBase';
 import type {
   DartBasis,
   DartEarningsAnalysis,
@@ -11,7 +11,7 @@ import type {
 } from '@/features/analysis/types';
 
 /** BE 계약 v1: `POST /finance/dart-earnings/analysis`. 브라우저 경로는 `FINANCE_API_BASE`를 따른다. */
-export const DART_EARNINGS_ANALYSIS_PATH = `${FINANCE_API_BASE}/dart-earnings/analysis`;
+export const DART_EARNINGS_ANALYSIS_PATH = FINANCE_DART_EARNINGS_ANALYSIS_PATH;
 
 const PERIODS: readonly DartPeriod[] = ['Q1', 'H1', 'Q3', 'ANNUAL'];
 const BASES: readonly DartBasis[] = ['CONSOLIDATED', 'SEPARATE'];

@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { FINANCE_DART_EARNINGS_ANALYSIS_PATH } from '@/features/finance-api/financeApiBase';
 import {
+  createFinanceReferenceJournalFetch,
   FinanceReferenceAuthError,
   FinanceReferenceAuthSession,
   FinanceReferenceLoginPort,
   type FinanceReferenceFetch,
+  type FinanceReferenceSession,
 } from '@/features/auth/financeReferenceAuth';
 
 function loginResponse(
@@ -232,5 +235,81 @@ describe('Finance reference auth', () => {
 
     expect(auth.getSnapshot()).toMatchObject({ state: 'guest', session: null });
     auth.dispose();
+  });
+});
+
+describe('실적 질의 인증 fetch (POST 정확 경로만 Bearer)', () => {
+  const session: FinanceReferenceSession = {
+    accessToken: 'fixture-access-token',
+    expiresAt: Date.now() + 60_000,
+    epoch: 1,
+  };
+
+  function authFetch(
+    base: FinanceReferenceFetch,
+    current: FinanceReferenceSession | null = session,
+    onUnauthorized = vi.fn(),
+  ) {
+    return createFinanceReferenceJournalFetch(base, () => current, onUnauthorized);
+  }
+
+  const ok = () => new Response('{}', { status: 200 });
+
+  it('정확한 POST 경로에는 Bearer를 붙이고 쿠키는 보내지 않는다', async () => {
+    const base = vi.fn<FinanceReferenceFetch>(async () => ok());
+    await authFetch(base)(FINANCE_DART_EARNINGS_ANALYSIS_PATH, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    const [, init] = base.mock.calls[0] ?? [];
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer fixture-access-token');
+    expect(new Headers(init?.headers).get('Content-Type')).toBe('application/json');
+    expect(init?.credentials).toBe('omit');
+  });
+
+  it.each([
+    ['GET 메서드', FINANCE_DART_EARNINGS_ANALYSIS_PATH, { method: 'GET' }],
+    ['메서드 생략(GET 기본)', FINANCE_DART_EARNINGS_ANALYSIS_PATH, undefined],
+    ['뒤 슬래시가 붙은 경로', `${FINANCE_DART_EARNINGS_ANALYSIS_PATH}/`, { method: 'POST' }],
+    ['하위 경로', `${FINANCE_DART_EARNINGS_ANALYSIS_PATH}/extra`, { method: 'POST' }],
+    ['대문자 변형 경로', FINANCE_DART_EARNINGS_ANALYSIS_PATH.toUpperCase(), { method: 'POST' }],
+    ['접두사만 같은 경로', `${FINANCE_DART_EARNINGS_ANALYSIS_PATH}-x`, { method: 'POST' }],
+  ])('%s에는 Bearer를 붙이지 않는다', async (_label, path, init) => {
+    const base = vi.fn<FinanceReferenceFetch>(async () => ok());
+    await authFetch(base)(path, init);
+    const [, passedInit] = base.mock.calls[0] ?? [];
+    expect(new Headers(passedInit?.headers).has('Authorization')).toBe(false);
+    expect(passedInit?.credentials).toBe('omit');
+  });
+
+  it('다른 origin의 실적 질의 POST는 요청하지 않고 거부한다', async () => {
+    const base = vi.fn<FinanceReferenceFetch>(async () => ok());
+    await expect(
+      authFetch(base)(`https://other.example.test${FINANCE_DART_EARNINGS_ANALYSIS_PATH}`, {
+        method: 'POST',
+      }),
+    ).rejects.toMatchObject({ code: 'external_request' });
+    expect(base).not.toHaveBeenCalled();
+  });
+
+  it('세션이 없으면 실적 질의 POST를 보내지 않고 unauthenticated로 거부한다', async () => {
+    const base = vi.fn<FinanceReferenceFetch>(async () => ok());
+    await expect(
+      authFetch(base, null)(FINANCE_DART_EARNINGS_ANALYSIS_PATH, { method: 'POST' }),
+    ).rejects.toMatchObject({ code: 'unauthenticated' });
+    expect(base).not.toHaveBeenCalled();
+  });
+
+  it('실적 질의 401은 세션 만료 처리(onUnauthorized)로 이어진다', async () => {
+    const base = vi.fn<FinanceReferenceFetch>(async () => new Response(null, { status: 401 }));
+    const onUnauthorized = vi.fn();
+    const response = await authFetch(
+      base,
+      session,
+      onUnauthorized,
+    )(FINANCE_DART_EARNINGS_ANALYSIS_PATH, { method: 'POST' });
+    expect(response.status).toBe(401);
+    expect(onUnauthorized).toHaveBeenCalledWith(1);
   });
 });

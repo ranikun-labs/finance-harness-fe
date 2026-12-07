@@ -349,7 +349,11 @@ export function AppRouter({
               />
               <Route
                 path={toRelativeUnder(APP_BASE, APP_ROUTE_PATHS.analysis)}
-                element={<LazyDartEarningsPage />}
+                element={
+                  <LazyDartEarningsPage
+                    fetchImpl={referenceAuthEnabled ? financeAuth.fetch : undefined}
+                  />
+                }
               />
               <Route
                 path={toRelativeUnder(APP_BASE, APP_ROUTE_PATHS.journalList)}
