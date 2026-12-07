@@ -1,10 +1,8 @@
 import { useId } from 'react';
 
-import { formatMetric } from '@/features/analysis/format';
-import type { MetricUnit } from '@/features/analysis/types';
-
 export interface MetricBarItem {
   label: string;
+  /** 표시 단위로 이미 바꾼 값. `null`은 결측이며 막대를 그리지 않는다. */
   value: number | null;
 }
 
@@ -12,8 +10,9 @@ interface MetricBarChartProps {
   title: string;
   /** 스크린리더용 요약. 값 목록은 표(FinancialComparisonTable)가 같은 순서로 담당한다. */
   description: string;
-  unit: MetricUnit;
   items: MetricBarItem[];
+  formatValue: (value: number) => string;
+  unavailableLabel: string;
 }
 
 const WIDTH = 320;
@@ -24,9 +23,15 @@ const PAD_BOTTOM = 28;
 /**
  * 외부 차트 라이브러리 없이 SVG로 그린 막대 차트.
  * 막대 색은 `--primary` 토큰만 쓰고, 값은 막대 위 텍스트로 함께 보여 색에만 의존하지 않는다.
- * 값이 없는 항목은 막대 없이 "값 없음"으로 둔다(0으로 그리지 않는다).
+ * 결측 항목은 막대 없이 "미확인"으로 둔다(0으로 그리지 않는다).
  */
-export function MetricBarChart({ title, description, unit, items }: MetricBarChartProps) {
+export function MetricBarChart({
+  title,
+  description,
+  items,
+  formatValue,
+  unavailableLabel,
+}: MetricBarChartProps) {
   const titleId = useId();
   const descId = useId();
   const values = items.map((item) => item.value).filter((v): v is number => v !== null);
@@ -36,7 +41,7 @@ export function MetricBarChart({ title, description, unit, items }: MetricBarCha
   const plotHeight = HEIGHT - PAD_TOP - PAD_BOTTOM;
   const slot = WIDTH / Math.max(items.length, 1);
   const barWidth = Math.min(44, slot * 0.56);
-  const zeroY = PAD_TOP + ((max - 0) / span) * plotHeight;
+  const zeroY = PAD_TOP + (max / span) * plotHeight;
 
   return (
     <figure className="m-0">
@@ -52,7 +57,6 @@ export function MetricBarChart({ title, description, unit, items }: MetricBarCha
         <line x1={0} x2={WIDTH} y1={zeroY} y2={zeroY} stroke="var(--border)" strokeWidth={1} />
         {items.map((item, index) => {
           const center = slot * index + slot / 2;
-          const text = formatMetric({ value: item.value, unit });
           if (item.value === null) {
             return (
               <text
@@ -63,7 +67,7 @@ export function MetricBarChart({ title, description, unit, items }: MetricBarCha
                 fontSize={11}
                 fill="var(--text-tertiary)"
               >
-                —
+                {unavailableLabel}
               </text>
             );
           }
@@ -90,7 +94,7 @@ export function MetricBarChart({ title, description, unit, items }: MetricBarCha
                 fontWeight={600}
                 fill="var(--text-body)"
               >
-                {text}
+                {formatValue(item.value)}
               </text>
               <text
                 x={center}
