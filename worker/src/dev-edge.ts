@@ -37,6 +37,7 @@ const GATEWAY_URL = 'http://dev-gateway.internal:8080';
 const FINANCE_NAMESPACE = '/api/finance';
 const JOURNALS_PATH = '/api/finance/journals';
 const DELETED_PATH = '/api/finance/journals/deleted';
+const DART_EARNINGS_ANALYSIS_PATH = '/api/finance/dart-earnings/analysis';
 const SIGNUP_PATH = '/api/v1/auth/finance-reference/signup';
 const LOGIN_PATH = '/api/v1/auth/finance-reference/login';
 // The complete reference-auth route set the FE calls (src/features/auth). All are POST.
@@ -62,6 +63,7 @@ const FINANCE_ROUTE_METHODS: ReadonlyArray<
   [(path) => path === DELETED_PATH, ['GET']],
   [(path) => JOURNAL_DETAIL.test(path), ['GET', 'PATCH']],
   [(path) => JOURNAL_LIFECYCLE.test(path), ['POST']],
+  [(path) => path === DART_EARNINGS_ANALYSIS_PATH, ['POST']],
 ];
 // Allowlists: anything not listed here (cookies, X-Finance-*, X-User-*, X-Forwarded-*, hop-by-hop
 // headers, client-supplied X-Forwarded-For) is dropped in both directions.
