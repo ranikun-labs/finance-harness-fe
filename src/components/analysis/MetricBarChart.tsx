@@ -1,8 +1,9 @@
 import { useId } from 'react';
 
 export interface MetricBarItem {
+  /** 기간 라벨. 결측 항목에도 항상 그린다. */
   label: string;
-  /** 표시 단위로 이미 바꾼 값. `null`은 결측이며 막대를 그리지 않는다. */
+  /** 표시 단위로 이미 바꾼 값. `null`은 결측이며 막대와 0 라벨을 그리지 않는다. */
   value: number | null;
 }
 
@@ -18,12 +19,13 @@ interface MetricBarChartProps {
 const WIDTH = 320;
 const HEIGHT = 180;
 const PAD_TOP = 24;
-const PAD_BOTTOM = 28;
+/** 아래쪽 여백: 음수 막대의 값 라벨과 기간 라벨이 겹치지 않도록 넉넉히 둔다. */
+const PAD_BOTTOM = 40;
 
 /**
  * 외부 차트 라이브러리 없이 SVG로 그린 막대 차트.
  * 막대 색은 `--primary` 토큰만 쓰고, 값은 막대 위 텍스트로 함께 보여 색에만 의존하지 않는다.
- * 결측 항목은 막대 없이 "미확인"으로 둔다(0으로 그리지 않는다).
+ * 결측 항목은 막대와 0 라벨 없이 "미확인"으로 두고, 기간 라벨은 항상 그린다.
  */
 export function MetricBarChart({
   title,
@@ -39,9 +41,10 @@ export function MetricBarChart({
   const min = Math.min(0, ...values);
   const span = max - min || 1;
   const plotHeight = HEIGHT - PAD_TOP - PAD_BOTTOM;
+  const yOf = (value: number) => PAD_TOP + ((max - value) / span) * plotHeight;
+  const zeroY = yOf(0);
   const slot = WIDTH / Math.max(items.length, 1);
   const barWidth = Math.min(44, slot * 0.56);
-  const zeroY = PAD_TOP + (max / span) * plotHeight;
 
   return (
     <figure className="m-0">
@@ -57,30 +60,43 @@ export function MetricBarChart({
         <line x1={0} x2={WIDTH} y1={zeroY} y2={zeroY} stroke="var(--border)" strokeWidth={1} />
         {items.map((item, index) => {
           const center = slot * index + slot / 2;
+          const axisLabel = (
+            <text
+              x={center}
+              y={HEIGHT - 6}
+              textAnchor="middle"
+              fontSize={11}
+              fill="var(--text-secondary)"
+            >
+              {item.label}
+            </text>
+          );
           if (item.value === null) {
             return (
-              <text
-                key={item.label}
-                x={center}
-                y={zeroY - 6}
-                textAnchor="middle"
-                fontSize={11}
-                fill="var(--text-tertiary)"
-              >
-                {unavailableLabel}
-              </text>
+              <g key={item.label}>
+                <text
+                  x={center}
+                  y={zeroY - 6}
+                  textAnchor="middle"
+                  fontSize={11}
+                  fill="var(--text-tertiary)"
+                >
+                  {unavailableLabel}
+                </text>
+                {axisLabel}
+              </g>
             );
           }
-          const y1 = PAD_TOP + ((max - Math.max(item.value, 0)) / span) * plotHeight;
-          const y2 = PAD_TOP + ((max - Math.min(item.value, 0)) / span) * plotHeight;
-          const barTop = Math.min(y1, y2);
-          const barHeight = Math.max(Math.abs(y2 - y1), 1);
-          const labelY = item.value >= 0 ? barTop - 6 : barTop + barHeight + 12;
+          const top = Math.min(yOf(item.value), zeroY);
+          const bottom = Math.max(yOf(item.value), zeroY);
+          const barHeight = Math.max(bottom - top, 1);
+          // 양수는 막대 위, 음수는 막대 아래(축 라벨 위)에 값을 둔다.
+          const valueY = item.value >= 0 ? top - 6 : bottom + 14;
           return (
             <g key={item.label}>
               <rect
                 x={center - barWidth / 2}
-                y={barTop}
+                y={top}
                 width={barWidth}
                 height={barHeight}
                 rx={3}
@@ -88,7 +104,7 @@ export function MetricBarChart({
               />
               <text
                 x={center}
-                y={labelY}
+                y={valueY}
                 textAnchor="middle"
                 fontSize={11}
                 fontWeight={600}
@@ -96,15 +112,7 @@ export function MetricBarChart({
               >
                 {formatValue(item.value)}
               </text>
-              <text
-                x={center}
-                y={HEIGHT - 8}
-                textAnchor="middle"
-                fontSize={11}
-                fill="var(--text-secondary)"
-              >
-                {item.label}
-              </text>
+              {axisLabel}
             </g>
           );
         })}

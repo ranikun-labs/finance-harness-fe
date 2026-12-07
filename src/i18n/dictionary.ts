@@ -559,6 +559,8 @@ export interface Messages {
     };
     demoNotice: string;
     unitEok: string;
+    periodLabel: string;
+    reportName: string;
     unitPercent: string;
   };
 }
