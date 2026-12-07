@@ -816,6 +816,12 @@ export const en: Messages = {
     reportName: 'Report',
     unitPercent: '%',
     pageTitle: 'Company earnings lookup',
+    signInRequired: {
+      title: 'Sign in to look up earnings',
+      description: 'You can run the lookup again after signing in.',
+      action: 'Sign in to look up earnings',
+      backToAnalysis: 'Back to earnings lookup',
+    },
     query: {
       title: 'Lookup conditions',
       stockCode: 'Stock code',

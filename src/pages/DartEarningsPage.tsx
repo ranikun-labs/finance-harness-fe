@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { DartEarningsResult } from '@/components/analysis/DartEarningsResult';
-import { Button } from '@/components/ui/button';
+import { Link } from 'react-router';
+
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { TextField } from '@/components/ui/text-field';
+import { APP_ROUTE_PATHS, AUTH_ROUTE_PATHS } from '@/constants/routes';
 import {
   requestDartEarningsAnalysis,
   validateDartEarningsRequest,
+  type DartEarningsFetch,
   type DartEarningsQueryResult,
   type DartRequestField,
 } from '@/features/analysis/dartEarningsApi';
@@ -16,7 +20,10 @@ import type {
   DartEarningsRequest,
   DartPeriod,
 } from '@/features/analysis/types';
+import type { AuthEntryLocationState } from '@/features/auth/authPresentation';
+import { FinanceReferenceAuthError } from '@/features/auth/financeReferenceAuth';
 import { useTranslation } from '@/i18n/I18nContext';
+import { cn } from '@/lib/utils';
 
 export type DartEarningsQuery = (
   request: DartEarningsRequest,
@@ -24,21 +31,47 @@ export type DartEarningsQuery = (
 ) => Promise<DartEarningsQueryResult>;
 
 interface DartEarningsPageProps {
-  /** 테스트·대체 구현 주입용. 기본값은 브라우저 `fetch`를 쓰는 실제 API 클라이언트다. */
+  /** 테스트·대체 구현 주입용. 지정하면 `fetchImpl`은 무시된다. */
   queryAnalysis?: DartEarningsQuery;
+  /**
+   * HTTP 함수 주입. 참조 인증 모드에서는 인증 fetch를 넘겨 실적 질의 POST에 Bearer를 붙인다.
+   * 생략하면 브라우저 `fetch`를 쓴다(운영 빌드, 토큰 없음).
+   */
+  fetchImpl?: DartEarningsFetch;
 }
 
 const PERIODS: readonly DartPeriod[] = ['Q1', 'H1', 'Q3', 'ANNUAL'];
 const BASES: readonly DartBasis[] = ['CONSOLIDATED', 'SEPARATE'];
 
-const defaultQuery: DartEarningsQuery = (request, signal) =>
-  requestDartEarningsAnalysis(request, (input, init) => fetch(input, init), signal);
+/**
+ * 세션이 없어 인증 fetch가 거부한 요청(`unauthenticated`)은 서버 401과 같은 사용자 흐름으로 보낸다.
+ * 그래야 "로그인 필요" 안내가 journal 목록과 같은 조건에서 뜬다.
+ */
+function withUnauthenticatedAs401(fetchImpl: DartEarningsFetch): DartEarningsFetch {
+  return async (input, init) => {
+    try {
+      return await fetchImpl(input, init);
+    } catch (error) {
+      if (error instanceof FinanceReferenceAuthError && error.code === 'unauthenticated') {
+        return new Response(null, { status: 401 });
+      }
+      throw error;
+    }
+  };
+}
+
+const browserFetch: DartEarningsFetch = (input, init) => fetch(input, init);
+
+const signInLocationState: AuthEntryLocationState = {
+  fallbackCancelTarget: APP_ROUTE_PATHS.analysis,
+  fallbackCancelLabel: 'analysis.signInRequired.backToAnalysis',
+};
 
 type PageState =
   | { phase: 'idle' }
   | { phase: 'loading'; stockCode: string }
   | { phase: 'done'; stockCode: string; data: DartEarningsAnalysis }
-  | { phase: 'error'; message: string };
+  | { phase: 'error'; message: string; signInRequired?: true };
 
 const selectClass =
   'type-body text-foreground border-input bg-card rounded-control h-12 w-full min-w-0 border px-4';
@@ -47,8 +80,16 @@ const selectClass =
  * 기업 실적 조회 화면(`/app/analysis`). 종목코드·회계연도·기간·기준을 받아 BE 실적 질의 API를 호출하고
  * 결과를 `DartEarningsResult`로 보여준다. 입력 오류는 요청 전에 막고, 응답 오류는 수치 없이 안내한다.
  */
-export function DartEarningsPage({ queryAnalysis = defaultQuery }: DartEarningsPageProps) {
+export function DartEarningsPage({ queryAnalysis, fetchImpl }: DartEarningsPageProps) {
   const { t } = useTranslation();
+  const query: DartEarningsQuery =
+    queryAnalysis ??
+    ((request, signal) =>
+      requestDartEarningsAnalysis(
+        request,
+        withUnauthenticatedAs401(fetchImpl ?? browserFetch),
+        signal,
+      ));
   const [stockCode, setStockCode] = useState('');
   const [bsnsYear, setBsnsYear] = useState('');
   const [period, setPeriod] = useState<DartPeriod>('Q3');
@@ -86,7 +127,7 @@ export function DartEarningsPage({ queryAnalysis = defaultQuery }: DartEarningsP
 
     let result: DartEarningsQueryResult;
     try {
-      result = await queryAnalysis(validation.request, controller.signal);
+      result = await query(validation.request, controller.signal);
     } catch {
       if (controller.signal.aborted) return;
       setState({ phase: 'error', message: t('analysis.query.networkError') });
@@ -94,6 +135,14 @@ export function DartEarningsPage({ queryAnalysis = defaultQuery }: DartEarningsP
     }
     if (controller.signal.aborted) return;
     if (result.ok === false) {
+      if (result.error.kind === 'http' && result.error.status === 401) {
+        setState({
+          phase: 'error',
+          message: t('analysis.signInRequired.description'),
+          signInRequired: true,
+        });
+        return;
+      }
       const message =
         result.error.kind === 'network'
           ? t('analysis.query.networkError')
@@ -199,7 +248,22 @@ export function DartEarningsPage({ queryAnalysis = defaultQuery }: DartEarningsP
             {t('analysis.query.loading')}
           </p>
         ) : null}
-        {state.phase === 'error' ? (
+        {state.phase === 'error' && state.signInRequired ? (
+          <Card className="flex flex-col gap-3 p-5" role="alert">
+            <h2 className="type-section-title m-0">{t('analysis.signInRequired.title')}</h2>
+            <p className="type-supporting text-text-secondary m-0">{state.message}</p>
+            <div>
+              <Link
+                to={AUTH_ROUTE_PATHS.entry}
+                state={signInLocationState}
+                className={cn(buttonVariants({ size: 'sm' }), 'min-h-11')}
+              >
+                {t('analysis.signInRequired.action')}
+              </Link>
+            </div>
+          </Card>
+        ) : null}
+        {state.phase === 'error' && !state.signInRequired ? (
           <p
             className="type-supporting text-warning bg-warning-bg rounded-inset m-0 p-3"
             role="alert"

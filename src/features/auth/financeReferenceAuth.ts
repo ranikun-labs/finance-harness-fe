@@ -1,4 +1,7 @@
-import { FINANCE_JOURNALS_PATH } from '@/features/finance-api/financeApiBase';
+import {
+  FINANCE_DART_EARNINGS_ANALYSIS_PATH,
+  FINANCE_JOURNALS_PATH,
+} from '@/features/finance-api/financeApiBase';
 
 export interface FinanceReferenceCredentials {
   userId: string;
@@ -282,11 +285,16 @@ export function createFinanceReferenceJournalFetch(
       `^${escapeRegExp(JOURNAL_PATH)}/${UUID_PATTERN}/retrospectives/${UUID_PATTERN}$`,
     ).test(target.pathname);
 
-    const protectedPath = isJournalBase || target.pathname.startsWith(`${JOURNAL_PATH}/`);
+    // 실적 질의는 정확한 POST 경로 한 개만 보호한다. GET·하위 경로·대소문자 변형은 여기서 통과(토큰 없음).
+    const isAnalysisPost =
+      method === 'POST' && target.pathname === FINANCE_DART_EARNINGS_ANALYSIS_PATH;
+    const protectedPath =
+      isJournalBase || target.pathname.startsWith(`${JOURNAL_PATH}/`) || isAnalysisPost;
     if (!protectedPath) {
       return fetchImpl(input, { ...init, credentials: 'omit' });
     }
     if (
+      !isAnalysisPost &&
       !(isJournalBase && (method === 'GET' || method === 'POST')) &&
       !(isJournalDetail && (method === 'GET' || method === 'PATCH')) &&
       !(isDeletedList && method === 'GET') &&

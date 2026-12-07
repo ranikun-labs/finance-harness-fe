@@ -548,6 +548,7 @@ export interface Messages {
     stageStatus: { pending: string; running: string; done: string; failed: string };
     retry: string;
     pageTitle: string;
+    signInRequired: { title: string; description: string; action: string; backToAnalysis: string };
     query: {
       title: string;
       stockCode: string;

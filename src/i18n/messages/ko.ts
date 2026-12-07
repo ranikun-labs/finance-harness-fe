@@ -800,6 +800,12 @@ export const ko: Messages = {
     reportName: '보고서',
     unitPercent: '%',
     pageTitle: '기업 실적 조회',
+    signInRequired: {
+      title: '실적을 조회하려면 로그인해 주세요',
+      description: '로그인이 완료되면 다시 조회할 수 있어요.',
+      action: '로그인하고 실적 조회하기',
+      backToAnalysis: '실적 조회로 돌아가기',
+    },
     query: {
       title: '조회 조건',
       stockCode: '종목코드',
