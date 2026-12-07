@@ -101,7 +101,7 @@ export const ko: Messages = {
       goSignup: '가입하기',
       haveAccountPrompt: '이미 계정이 있으신가요?',
       goLogin: '로그인',
-      signupDone: '가입 요청을 처리했어요. 위 입력란에서 로그인해 주세요.',
+      signupDone: '가입 요청을 처리했어요. 로그인해 주세요.',
       signupTooLong: '비밀번호가 너무 길어요.',
       signupExists: '이미 가입된 이메일이에요.',
       signupInvalid: '이메일과 비밀번호 형식을 확인해 주세요.',
