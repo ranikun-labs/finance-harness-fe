@@ -8,8 +8,8 @@ export interface SourceBlockProps {
   /** `YYYY-MM-DD` */
   receiptDate: string | null;
   sourceUrl: string | null;
-  /** 조회 시각, ISO-8601 instant. */
-  retrievedAt: string;
+  /** 조회 시각, ISO-8601 instant. `null`이면 "미확인"으로 보여준다. */
+  retrievedAt: string | null;
 }
 
 /**
@@ -42,9 +42,13 @@ export function SourceBlock({
         </dd>
         <dt className="font-semibold">{t('analysis.retrievedAt')}</dt>
         <dd className="m-0 tabular-nums">
-          <time dateTime={retrievedAt}>
-            {formatJournalInstant(retrievedAt, DEFAULT_DISPLAY_TIME_ZONE, locale)}
-          </time>
+          {retrievedAt !== null && retrievedAt.trim() !== '' ? (
+            <time dateTime={retrievedAt}>
+              {formatJournalInstant(retrievedAt, DEFAULT_DISPLAY_TIME_ZONE, locale)}
+            </time>
+          ) : (
+            t('analysis.noValue')
+          )}
         </dd>
       </dl>
       {href ? (

@@ -164,6 +164,51 @@ describe('응답 파싱', () => {
   });
 });
 
+// FE#92 검수 반례: 계약을 어긴 응답은 기본값으로 채우지 않고 형식 불일치(null)로 막는다.
+describe('계약 위반 반례 (FE#92 MINOR m3·m4)', () => {
+  const withCurrent = (patch: Record<string, unknown>) => ({
+    ...OK_BODY,
+    current: { ...OK_BODY.current, ...patch },
+  });
+
+  it('bsnsYear 누락 기간은 malformed다(2025로 채우지 않는다)', () => {
+    const { bsnsYear: _omit, ...withoutYear } = OK_BODY.current;
+    void _omit;
+    expect(parseDartEarningsAnalysis({ ...OK_BODY, current: withoutYear })).toBeNull();
+  });
+
+  it('bsnsYear가 0 이하이거나 정수가 아니면 malformed다', () => {
+    expect(parseDartEarningsAnalysis(withCurrent({ bsnsYear: 0 }))).toBeNull();
+    expect(parseDartEarningsAnalysis(withCurrent({ bsnsYear: -2025 }))).toBeNull();
+    expect(parseDartEarningsAnalysis(withCurrent({ bsnsYear: 2025.5 }))).toBeNull();
+  });
+
+  it('valueScope 오타는 malformed다(QUARTER_3M으로 채우지 않는다)', () => {
+    expect(parseDartEarningsAnalysis(withCurrent({ valueScope: 'QUARTER_3MM' }))).toBeNull();
+  });
+
+  it('period 오타는 malformed다(Q3로 채우지 않는다)', () => {
+    expect(parseDartEarningsAnalysis(withCurrent({ period: 'Q9' }))).toBeNull();
+  });
+
+  it('basis 누락은 malformed다(CONSOLIDATED로 채우지 않는다)', () => {
+    const { basis: _omit, ...requestWithoutBasis } = OK_BODY.request;
+    void _omit;
+    expect(parseDartEarningsAnalysis({ ...OK_BODY, request: requestWithoutBasis })).toBeNull();
+  });
+
+  it('빈 면책 문구(공백만 포함)는 malformed다', () => {
+    expect(parseDartEarningsAnalysis({ ...OK_BODY, disclaimer: '   ' })).toBeNull();
+    expect(parseDartEarningsAnalysis({ ...OK_BODY, disclaimer: '' })).toBeNull();
+  });
+
+  it('조회되지 않은 기간(null)은 형식 위반이 아니다', () => {
+    const parsed = parseDartEarningsAnalysis(OK_BODY);
+    expect(parsed?.previousQuarter).toBeNull();
+    expect(parsed?.priorYear).toBeNull();
+  });
+});
+
 describe('조회 호출', () => {
   it('계약 경로로 JSON POST를 보내고 OK 응답을 돌려준다', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse(OK_BODY));
@@ -195,6 +240,36 @@ describe('조회 호출', () => {
 
   it('형식이 맞지 않는 본문은 malformed 에러다', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse({ status: 'OK' }));
+    const result = await requestDartEarningsAnalysis(REQUEST, fetchImpl);
+    expect(result).toEqual({ ok: false, error: { kind: 'malformed' } });
+  });
+
+  it('응답 basis가 없으면 malformed다', async () => {
+    const { basis: _omit, ...requestWithoutBasis } = OK_BODY.request;
+    void _omit;
+    const fetchImpl = vi.fn(async () => jsonResponse({ ...OK_BODY, request: requestWithoutBasis }));
+    const result = await requestDartEarningsAnalysis(REQUEST, fetchImpl);
+    expect(result).toEqual({ ok: false, error: { kind: 'malformed' } });
+  });
+
+  it('제출한 basis와 응답 basis가 다르면 malformed다(다른 기준으로 대체해 보이지 않는다)', async () => {
+    const separateBody = { ...OK_BODY, request: { ...OK_BODY.request, basis: 'SEPARATE' } };
+    const fetchImpl = vi.fn(async () => jsonResponse(separateBody));
+    const result = await requestDartEarningsAnalysis(REQUEST, fetchImpl);
+    expect(result).toEqual({ ok: false, error: { kind: 'malformed' } });
+  });
+
+  it('basis를 생략한 요청은 응답의 CONSOLIDATED(서버 기본값)와 맞으면 통과한다', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(OK_BODY));
+    const result = await requestDartEarningsAnalysis(
+      { stockCode: '900001', bsnsYear: 2025, period: 'Q3' },
+      fetchImpl,
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it('빈 면책 문구 응답은 malformed다', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ ...OK_BODY, disclaimer: '  ' }));
     const result = await requestDartEarningsAnalysis(REQUEST, fetchImpl);
     expect(result).toEqual({ ok: false, error: { kind: 'malformed' } });
   });

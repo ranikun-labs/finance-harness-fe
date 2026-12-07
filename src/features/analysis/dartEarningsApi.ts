@@ -7,6 +7,7 @@ import type {
   DartPeriod,
   DartPeriodFigures,
   DartResultStatus,
+  DartValueScope,
 } from '@/features/analysis/types';
 
 /** BE 계약 v1: `POST /finance/dart-earnings/analysis`. 브라우저 경로는 `FINANCE_API_BASE`를 따른다. */
@@ -14,6 +15,7 @@ export const DART_EARNINGS_ANALYSIS_PATH = `${FINANCE_API_BASE}/dart-earnings/an
 
 const PERIODS: readonly DartPeriod[] = ['Q1', 'H1', 'Q3', 'ANNUAL'];
 const BASES: readonly DartBasis[] = ['CONSOLIDATED', 'SEPARATE'];
+const VALUE_SCOPES: readonly DartValueScope[] = ['QUARTER_3M', 'ANNUAL_12M'];
 const RESULT_STATUSES: readonly DartResultStatus[] = [
   'OK',
   'PARTIAL',
@@ -93,15 +95,32 @@ function toResultStatus(value: unknown): DartResultStatus {
     : 'UNKNOWN';
 }
 
+/** 계약 밖 값이 있는 응답. 파싱 안에서 던지고 `parseDartEarningsAnalysis`가 `null`(형식 불일치)로 바꾼다. */
+class MalformedDartResponse extends Error {}
+
+function malformed(): never {
+  throw new MalformedDartResponse();
+}
+
+const isPositiveInteger = (value: unknown): value is number =>
+  Number.isInteger(value) && (value as number) > 0;
+
+/**
+ * 기간 객체. `null`·없음은 조회되지 않은 기간이다. 객체인데 연도·기간·금액 범위가 계약 값 밖이면
+ * 기본값(Q3·QUARTER_3M·0)으로 채우지 않고 형식 불일치로 던진다(라벨이 틀리는 것을 막는다).
+ */
 function parsePeriod(value: unknown): DartPeriodFigures | null {
-  if (!isRecord(value)) return null;
+  if (value === undefined || value === null) return null;
+  if (!isRecord(value)) return malformed();
+  const { bsnsYear, period, valueScope } = value;
+  if (!isPositiveInteger(bsnsYear)) return malformed();
+  if (!(PERIODS as readonly unknown[]).includes(period)) return malformed();
+  if (!(VALUE_SCOPES as readonly unknown[]).includes(valueScope)) return malformed();
   return {
     status: toResultStatus(value.status),
-    bsnsYear: isFiniteNumber(value.bsnsYear) ? value.bsnsYear : 0,
-    period: (PERIODS as readonly unknown[]).includes(value.period)
-      ? (value.period as DartPeriod)
-      : 'Q3',
-    valueScope: value.valueScope === 'ANNUAL_12M' ? 'ANNUAL_12M' : 'QUARTER_3M',
+    bsnsYear,
+    period: period as DartPeriod,
+    valueScope: valueScope as DartValueScope,
     fiscalQuarter:
       value.fiscalQuarter === 'Q1' || value.fiscalQuarter === 'Q2' || value.fiscalQuarter === 'Q3'
         ? value.fiscalQuarter
@@ -121,12 +140,23 @@ function parsePeriod(value: unknown): DartPeriodFigures | null {
  * 수치는 `null`이면 미확인으로 남고, 0으로 바뀌지 않는다.
  */
 export function parseDartEarningsAnalysis(raw: unknown): DartEarningsAnalysis | null {
-  if (!isRecord(raw)) return null;
-  if (!isString(raw.disclaimer) || !isRecord(raw.request) || !isRecord(raw.interpretation)) {
-    return null;
+  try {
+    return parseStrict(raw);
+  } catch (error) {
+    if (error instanceof MalformedDartResponse) return null;
+    throw error;
   }
+}
+
+function parseStrict(raw: unknown): DartEarningsAnalysis | null {
+  if (!isRecord(raw)) return null;
+  // 면책 문구는 빈 문자열이면 계약 위반이다. 화면에 빈 면책을 보이지 않게 한다.
+  if (!isString(raw.disclaimer) || raw.disclaimer.trim() === '') return null;
+  if (!isRecord(raw.request) || !isRecord(raw.interpretation)) return null;
   const request = raw.request;
   const interpretation = raw.interpretation;
+  // basis는 기본값으로 채우지 않는다. 없거나 계약 밖이면 형식 불일치다.
+  if (!(BASES as readonly unknown[]).includes(request.basis)) return null;
   const metrics = isRecord(raw.metrics) ? raw.metrics : null;
   return {
     status: toResultStatus(raw.status),
@@ -137,9 +167,7 @@ export function parseDartEarningsAnalysis(raw: unknown): DartEarningsAnalysis | 
       period: (PERIODS as readonly unknown[]).includes(request.period)
         ? (request.period as DartPeriod)
         : 'Q3',
-      basis: (BASES as readonly unknown[]).includes(request.basis)
-        ? (request.basis as DartBasis)
-        : 'CONSOLIDATED',
+      basis: request.basis as DartBasis,
     },
     currency: raw.currency === 'KRW' ? 'KRW' : null,
     disclosureStatus: raw.disclosureStatus === 'CONFIRMED' ? 'CONFIRMED' : null,
@@ -199,5 +227,10 @@ export async function requestDartEarningsAnalysis(
     return { ok: false, error: { kind: 'malformed' } };
   }
   const data = parseDartEarningsAnalysis(body);
-  return data ? { ok: true, data } : { ok: false, error: { kind: 'malformed' } };
+  // 표시 기준은 사용자가 제출한 basis다. 응답 basis가 다르면 계약 위반이며, 다른 기준으로 대체해 보여주지 않는다.
+  const submittedBasis = request.basis ?? 'CONSOLIDATED';
+  if (!data || data.request.basis !== submittedBasis) {
+    return { ok: false, error: { kind: 'malformed' } };
+  }
+  return { ok: true, data };
 }
