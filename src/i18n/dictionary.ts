@@ -547,6 +547,16 @@ export interface Messages {
     stage: { fetch: string; normalize: string; calculate: string };
     stageStatus: { pending: string; running: string; done: string; failed: string };
     retry: string;
+    resultStatus: {
+      OK: string;
+      NO_DATA: string;
+      LIMIT_EXCEEDED: string;
+      KEY_ERROR: string;
+      INVALID_REQUEST: string;
+      UNKNOWN_COMPANY: string;
+      UPSTREAM_ERROR: string;
+      UNKNOWN: string;
+    };
     demoNotice: string;
     unitEok: string;
     unitPercent: string;
