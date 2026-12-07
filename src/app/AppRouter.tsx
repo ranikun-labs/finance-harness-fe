@@ -352,6 +352,7 @@ export function AppRouter({
                 element={
                   <LazyDartEarningsPage
                     fetchImpl={referenceAuthEnabled ? financeAuth.fetch : undefined}
+                    authAvailable={referenceAuthEnabled}
                   />
                 }
               />

@@ -142,11 +142,11 @@ describe('기업 실적 조회 화면의 인증 연결', () => {
     epoch: 1,
   };
 
-  function renderWithFetch(fetchImpl: DartEarningsFetch) {
+  function renderWithFetch(fetchImpl: DartEarningsFetch, authAvailable = true) {
     return render(
       <I18nProvider locale="ko">
         <MemoryRouter>
-          <DartEarningsPage fetchImpl={fetchImpl} />
+          <DartEarningsPage fetchImpl={fetchImpl} authAvailable={authAvailable} />
         </MemoryRouter>
       </I18nProvider>,
     );
@@ -178,6 +178,24 @@ describe('기업 실적 조회 화면의 인증 연결', () => {
     renderWithFetch(async () => new Response(null, { status: 401 }));
     fillAndSubmit('900001');
     expect(await screen.findByText('실적을 조회하려면 로그인해 주세요')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '로그인하고 실적 조회하기' })).toBeInTheDocument();
+    expect(screen.queryByText(/억 원/)).toBeNull();
+  });
+
+  it('인증 가능한 빌드에서 401을 받으면 로그인 링크를 보여준다', async () => {
+    renderWithFetch(async () => new Response(null, { status: 401 }), true);
+    fillAndSubmit('900001');
+    expect(await screen.findByText('실적을 조회하려면 로그인해 주세요')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '로그인하고 실적 조회하기' })).toBeInTheDocument();
+    expect(screen.queryByText('지금은 로그인할 수 없어요')).toBeNull();
+  });
+
+  it('인증이 꺼진 빌드에서 401을 받으면 로그인 링크 없이 로그인 불가 안내를 보여준다', async () => {
+    renderWithFetch(async () => new Response(null, { status: 401 }), false);
+    fillAndSubmit('900001');
+    expect(await screen.findByText('지금은 로그인할 수 없어요')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '로그인하고 실적 조회하기' })).toBeNull();
+    expect(screen.queryByText('실적을 조회하려면 로그인해 주세요')).toBeNull();
     expect(screen.queryByText(/억 원/)).toBeNull();
   });
 });

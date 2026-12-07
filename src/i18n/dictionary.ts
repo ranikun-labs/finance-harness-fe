@@ -549,6 +549,7 @@ export interface Messages {
     retry: string;
     pageTitle: string;
     signInRequired: { title: string; description: string; action: string; backToAnalysis: string };
+    signInUnavailable: { title: string; description: string };
     query: {
       title: string;
       stockCode: string;

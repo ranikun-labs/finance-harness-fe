@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { FINANCE_DART_EARNINGS_ANALYSIS_PATH } from '@/features/finance-api/financeApiBase';
+import {
+  FINANCE_DART_EARNINGS_ANALYSIS_PATH,
+  FINANCE_JOURNALS_PATH,
+} from '@/features/finance-api/financeApiBase';
 import {
   createFinanceReferenceJournalFetch,
   FinanceReferenceAuthError,
@@ -281,6 +284,40 @@ describe('실적 질의 인증 fetch (POST 정확 경로만 Bearer)', () => {
     const [, passedInit] = base.mock.calls[0] ?? [];
     expect(new Headers(passedInit?.headers).has('Authorization')).toBe(false);
     expect(passedInit?.credentials).toBe('omit');
+  });
+
+  it('쿼리가 붙은 정확한 경로 POST도 일지 경로와 같은 규칙으로 Bearer를 붙인다', async () => {
+    // 일지 쪽 규칙은 pathname만 본다(쿼리 무시). 실적 질의만 쿼리를 막으면 두 규칙이 갈라지므로 같이 고정한다.
+    const base = vi.fn<FinanceReferenceFetch>(async () => ok());
+    await authFetch(base)(`${FINANCE_DART_EARNINGS_ANALYSIS_PATH}?x=1`, { method: 'POST' });
+    const [, init] = base.mock.calls[0] ?? [];
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer fixture-access-token');
+  });
+
+  it('쿼리가 붙은 일지 목록 요청도 같은 규칙으로 Bearer를 붙인다', async () => {
+    const base = vi.fn<FinanceReferenceFetch>(async () => ok());
+    await authFetch(base)(`${FINANCE_JOURNALS_PATH}?limit=20`);
+    const [, init] = base.mock.calls[0] ?? [];
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer fixture-access-token');
+  });
+
+  it('같은 출처의 절대 URL로 보낸 실적 질의 POST에도 Bearer를 붙인다', async () => {
+    const base = vi.fn<FinanceReferenceFetch>(async () => ok());
+    await authFetch(base)(`${globalThis.location.origin}${FINANCE_DART_EARNINGS_ANALYSIS_PATH}`, {
+      method: 'POST',
+    });
+    const [, init] = base.mock.calls[0] ?? [];
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer fixture-access-token');
+  });
+
+  it('다른 출처의 절대 URL 실적 질의 POST에는 Bearer를 붙이지 않고 요청도 보내지 않는다', async () => {
+    const base = vi.fn<FinanceReferenceFetch>(async () => ok());
+    await expect(
+      authFetch(base)(`https://other.example.test${FINANCE_DART_EARNINGS_ANALYSIS_PATH}?x=1`, {
+        method: 'POST',
+      }),
+    ).rejects.toMatchObject({ code: 'external_request' });
+    expect(base).not.toHaveBeenCalled();
   });
 
   it('다른 origin의 실적 질의 POST는 요청하지 않고 거부한다', async () => {

@@ -24,6 +24,21 @@ interface Journal {
 }
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
+// 키 미설정 응답: 수치 없이 안내만 있는 가장 단순한 유효 응답이다(실제 BE 응답 형태와 같은 키 집합).
+const ANALYSIS_NOT_CONFIGURED = {
+  status: 'DATA_SOURCE_NOT_CONFIGURED',
+  disclaimer: '투자 권유가 아닙니다. e2e 합성 면책 문구.',
+  request: { stockCode: '900001', bsnsYear: 2025, period: 'Q3', basis: 'CONSOLIDATED' },
+  currency: 'KRW',
+  disclosureStatus: 'CONFIRMED',
+  current: null,
+  previousQuarter: null,
+  priorYear: null,
+  metrics: null,
+  notes: ['DART 데이터 소스 미설정: 조회를 수행하지 않았습니다.'],
+  retrievedAtKst: '2026-12-07T09:00:00+09:00',
+  interpretation: { status: 'SKIPPED', text: null },
+};
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ACCESS_TOKEN_TTL_MS = 300_000;
 
@@ -53,6 +68,7 @@ export function createMockGateway() {
   const journals = new Map<string, Journal>();
   const idempotent = new Map<string, { fingerprint: string; journalId: string }>();
   const requestLog: string[] = [];
+  const analysisLog: { authorized: boolean; search: string }[] = [];
 
   function issueToken(userId: string) {
     const accessToken = `fat-${randomUUID()}`;
@@ -148,6 +164,14 @@ export function createMockGateway() {
       return envelope(200, 'ok', issueToken(account.userId));
     }
 
+    if (method === 'POST' && pathname === '/api/finance/dart-earnings/analysis') {
+      // 실적 질의는 인증이 있을 때만 응답한다. 테스트가 Bearer 부착 여부를 확인할 수 있도록 기록한다.
+      const authorized = ownerOf(headers) !== undefined;
+      analysisLog.push({ authorized, search: new URL(url).search });
+      if (!authorized) return envelope(401, 'Unauthorized.');
+      return plain(200, ANALYSIS_NOT_CONFIGURED);
+    }
+
     if (!pathname.startsWith('/api/finance/journals')) {
       // A misrouted upstream answers with an HTML page. The edge must not pass it through.
       return new Response('<!doctype html><html><body>Gateway 404 page</body></html>', {
@@ -219,5 +243,6 @@ export function createMockGateway() {
   return {
     fetch: handle,
     requestLog,
+    analysisLog,
   };
 }

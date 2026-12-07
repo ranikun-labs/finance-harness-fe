@@ -806,6 +806,11 @@ export const ko: Messages = {
       action: '로그인하고 실적 조회하기',
       backToAnalysis: '실적 조회로 돌아가기',
     },
+    signInUnavailable: {
+      title: '지금은 로그인할 수 없어요',
+      description:
+        '이 빌드에서는 로그인 연결이 준비되지 않아 실적을 조회할 수 없어요. 잠시 후 다시 시도해 주세요.',
+    },
     query: {
       title: '조회 조건',
       stockCode: '종목코드',
