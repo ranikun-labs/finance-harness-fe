@@ -556,10 +556,15 @@ export interface Messages {
       UNKNOWN_COMPANY: string;
       UPSTREAM_ERROR: string;
       UNKNOWN: string;
+      PARTIAL: string;
+      UNSUPPORTED_CURRENCY: string;
+      UPSTREAM_MAINTENANCE: string;
     };
     demoNotice: string;
     unitEok: string;
     periodLabel: string;
+    periodAnnual: string;
+    periodUnknown: string;
     reportName: string;
     unitPercent: string;
   };

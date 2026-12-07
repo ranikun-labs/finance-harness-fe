@@ -6,7 +6,7 @@ import {
   formatEok,
   formatPct,
   krwToEok,
-  periodParts,
+  periodLabelParts,
   safeSourceUrl,
 } from '@/features/analysis/format';
 
@@ -43,18 +43,47 @@ describe('퍼센트 기준 기간', () => {
   });
 });
 
-describe('기간 라벨', () => {
-  it('H1은 2분기, Q3는 3분기이며 3개월 금액으로 표시한다', () => {
-    expect(periodParts(DEMO_ANALYSIS.previousQuarter!)).toEqual({
+describe('기간 라벨 (valueScope·fiscalQuarter 기준)', () => {
+  it('H1 보고서는 Q2 3개월 금액이다', () => {
+    expect(periodLabelParts(DEMO_ANALYSIS.previousQuarter!)).toEqual({
+      kind: 'quarter',
       year: '2026',
       quarter: 'Q2',
       months: '3',
     });
-    expect(periodParts(DEMO_ANALYSIS.current)).toEqual({
+  });
+
+  it('연간 금액은 연간 라벨이다', () => {
+    const annual = {
+      ...DEMO_ANALYSIS.current,
+      valueScope: 'ANNUAL_12M' as const,
+      fiscalQuarter: null,
+    };
+    expect(periodLabelParts(annual)).toEqual({ kind: 'annual', year: '2026' });
+  });
+
+  it('fiscalQuarter가 null인 분기 금액은 분기 미확인이다', () => {
+    expect(periodLabelParts({ ...DEMO_ANALYSIS.current, fiscalQuarter: null })).toEqual({
+      kind: 'unknown',
       year: '2026',
-      quarter: 'Q3',
-      months: '3',
     });
+  });
+});
+
+describe('PARTIAL 상태', () => {
+  it('PARTIAL은 있는 값만 채우고 없는 값은 null이다', () => {
+    const partial = {
+      ...DEMO_ANALYSIS.current,
+      status: 'PARTIAL' as const,
+      operatingProfitKrw: null,
+    };
+    expect(figureKrw(partial, 'revenueKrw')).toBe(118_020_000_000);
+    expect(figureKrw(partial, 'operatingProfitKrw')).toBeNull();
+  });
+
+  it('PARTIAL 기간은 퍼센트 기준이 되지 않는다(전 기간 OK 필요)', () => {
+    const partial = { ...DEMO_ANALYSIS.previousQuarter!, status: 'PARTIAL' as const };
+    expect(formatPct(-4.4, DEMO_ANALYSIS.current, partial)).toBeNull();
   });
 });
 

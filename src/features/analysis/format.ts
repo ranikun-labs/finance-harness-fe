@@ -1,4 +1,4 @@
-import type { DartPeriod, DartPeriodFigures } from '@/features/analysis/types';
+import type { DartPeriodFigures } from '@/features/analysis/types';
 
 const EOK_FORMAT = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 });
 const PCT_FORMAT = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
@@ -9,14 +9,14 @@ function isNumber(value: unknown): value is number {
 }
 
 /**
- * 결측 처리의 단일 원본. 값이 없거나 기간이 조회되지 않았거나 status가 OK가 아니면 `null`을 돌려준다.
- * 호출부는 `null`을 "미확인"으로 표시하며 0으로 바꾸지 않는다.
+ * 결측 처리의 단일 원본. 기간이 없거나 status가 OK·PARTIAL이 아니거나 값이 없으면 `null`을 돌려준다.
+ * PARTIAL은 있는 값만 채운다. 호출부는 `null`을 "미확인"으로 표시하며 0으로 바꾸지 않는다.
  */
 export function figureKrw(
   figures: DartPeriodFigures | null | undefined,
   field: 'revenueKrw' | 'operatingProfitKrw',
 ): number | null {
-  if (!figures || figures.status !== 'OK') return null;
+  if (!figures || (figures.status !== 'OK' && figures.status !== 'PARTIAL')) return null;
   const value = figures[field];
   return isNumber(value) ? value : null;
 }
@@ -44,22 +44,20 @@ export function formatPct(
   return `${PCT_FORMAT.format(pct)}%`;
 }
 
-const QUARTER_NAME: Record<DartPeriod, string> = { Q1: 'Q1', H1: 'Q2', Q3: 'Q3', ANNUAL: 'FY' };
-
 /**
- * 기간 라벨용 부분값. DART 분기 보고서 금액은 3개월 금액이므로 H1은 2분기, Q3는 3분기다.
- * 보고서명(`reportedPeriodLabel`)은 기간 라벨이 아니라 출처 메타로만 쓴다.
+ * 기간 라벨 부분값. `valueScope`·`fiscalQuarter`로만 만든다(보고서명·period 코드 아님).
+ * 분기 금액은 `{ quarter: "Q2", months: "3" }`, 연간 금액은 `{ annual: true }`다.
  */
-export function periodParts(figures: DartPeriodFigures): {
-  year: string;
-  quarter: string;
-  months: string;
-} {
-  return {
-    year: String(figures.bsnsYear),
-    quarter: QUARTER_NAME[figures.period],
-    months: figures.period === 'ANNUAL' ? '12' : '3',
-  };
+export type PeriodLabelParts =
+  | { kind: 'quarter'; year: string; quarter: string; months: '3' }
+  | { kind: 'annual'; year: string }
+  | { kind: 'unknown'; year: string };
+
+export function periodLabelParts(figures: DartPeriodFigures): PeriodLabelParts {
+  const year = String(figures.bsnsYear);
+  if (figures.valueScope === 'ANNUAL_12M') return { kind: 'annual', year };
+  if (figures.fiscalQuarter === null) return { kind: 'unknown', year };
+  return { kind: 'quarter', year, quarter: figures.fiscalQuarter, months: '3' };
 }
 
 /**
