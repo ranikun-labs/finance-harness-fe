@@ -70,10 +70,22 @@ export function DartEarningsResult({ stockCode, result }: DartEarningsResultProp
       value: krwToEok(figureKrw(p, field)),
     }));
 
+  // 해석 문장은 최상위 OK이고 수치가 표시되며, GENERATED이고 text가 비어 있지 않을 때만 보인다.
+  // NO_DATA 등 수치가 없는 상태의 문장은 근거가 없으므로 버린다.
+  const interpretationText = result.interpretation.text;
+  const interpretationBody =
+    resultOk &&
+    hasFigures &&
+    result.interpretation.status === 'GENERATED' &&
+    interpretationText !== null &&
+    interpretationText.trim() !== ''
+      ? interpretationText
+      : null;
+  // GENERATED인데 문장이 없으면 UNAVAILABLE 안내로 바꾼다. 수치 표가 있을 때만 "위 표" 안내를 쓴다.
   const interpretationStatus = result.interpretation.status;
-  const interpretationReason =
+  const interpretationHint =
     interpretationStatus === 'GENERATED'
-      ? null
+      ? t('analysis.interpretation.hidden.UNAVAILABLE')
       : t(`analysis.interpretation.hidden.${interpretationStatus}`);
 
   return (
@@ -156,7 +168,7 @@ export function DartEarningsResult({ stockCode, result }: DartEarningsResultProp
               receiptNumber={current.rceptNo}
               receiptDate={current.rceptDate}
               sourceUrl={current.originalUrl}
-              retrievedAt={result.retrievedAtKst ?? ''}
+              retrievedAt={result.retrievedAtKst}
             />
           </Card>
 
@@ -167,14 +179,14 @@ export function DartEarningsResult({ stockCode, result }: DartEarningsResultProp
         </>
       ) : null}
 
-      {result.interpretation.status === 'GENERATED' && result.interpretation.text ? (
+      {interpretationBody !== null ? (
         <Card className="p-5">
           <h3 className="type-section-title m-0 mb-2">{t('analysis.interpretation.title')}</h3>
-          <p className="type-body m-0">{result.interpretation.text}</p>
+          <p className="type-body m-0">{interpretationBody}</p>
         </Card>
-      ) : (
-        <p className="type-meta text-text-tertiary m-0">{interpretationReason}</p>
-      )}
+      ) : hasFigures ? (
+        <p className="type-meta text-text-tertiary m-0">{interpretationHint}</p>
+      ) : null}
     </div>
   );
 }
