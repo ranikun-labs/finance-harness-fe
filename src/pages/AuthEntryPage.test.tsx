@@ -400,6 +400,25 @@ describe('AuthEntryPage DEV reference screens', () => {
     expect(screen.getByLabelText(ko.auth.entry.referencePassword)).toHaveValue('');
   });
 
+  it('reports a signup request as received, never as a confirmed account (server answers 202 for new and duplicate)', async () => {
+    // 서버는 신규·중복 가입 모두 202를 돌려준다. 완료를 확정하는 문구는 거짓 성공이다.
+    const signup = vi.fn().mockResolvedValue(undefined);
+    renderReference('signup', { signup });
+
+    const signupForm = screen.getByTestId('finance-reference-signup');
+    fireEvent.change(within(signupForm).getByLabelText(ko.auth.entry.signupEmail), {
+      target: { value: 'maybe-dup@example.test' },
+    });
+    fireEvent.change(within(signupForm).getByLabelText(ko.auth.entry.signupPassword), {
+      target: { value: 'devpass2026' },
+    });
+    fireEvent.click(screen.getByTestId('finance-reference-signup-submit'));
+
+    const done = await screen.findByTestId('finance-reference-signup-done');
+    expect(done).toHaveTextContent('가입 요청을 처리했어요. 위 입력란에서 로그인해 주세요.');
+    expect(done.textContent ?? '').not.toMatch(/완료|끝났어요|만들었어요|생성했어요/);
+  });
+
   it('logs in with the email typed into the login ID field', async () => {
     const login = vi.fn().mockResolvedValue(undefined);
     renderReference('login', { login });

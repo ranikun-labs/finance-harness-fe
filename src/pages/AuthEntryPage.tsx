@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, RefObject } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
@@ -89,33 +89,36 @@ function PasswordField({
 }) {
   const { t } = useTranslation();
   const [visible, setVisible] = useState(false);
+  const inputId = useId();
   return (
     <div className="flex flex-col gap-1">
-      <label className="flex flex-col gap-1 text-sm font-semibold">
+      {/* 라벨은 입력에만 연결한다. 보기 토글을 label 안에 두면 accessible name이 "비밀번호 보기"가 된다. */}
+      <label htmlFor={inputId} className="text-sm font-semibold">
         {label}
-        <span className="relative flex items-center">
-          <input
-            ref={inputRef}
-            type={visible ? 'text' : 'password'}
-            autoComplete={autoComplete}
-            maxLength={maxLength}
-            aria-describedby={hint ? hintId : undefined}
-            className="border-input bg-background focus-visible:ring-ring min-h-11 w-full rounded-md border py-2 pr-16 pl-3 outline-none focus-visible:ring-2"
-            disabled={disabled}
-            required
-          />
-          <button
-            type="button"
-            aria-label={t('auth.entry.showPassword')}
-            aria-pressed={visible}
-            onClick={() => setVisible((current) => !current)}
-            disabled={disabled}
-            className="text-primary focus-visible:ring-ring absolute right-2 min-h-11 px-2 text-xs font-semibold outline-none focus-visible:ring-2"
-          >
-            {t('auth.entry.showPasswordToggle')}
-          </button>
-        </span>
       </label>
+      <span className="relative flex items-center">
+        <input
+          id={inputId}
+          ref={inputRef}
+          type={visible ? 'text' : 'password'}
+          autoComplete={autoComplete}
+          maxLength={maxLength}
+          aria-describedby={hint ? hintId : undefined}
+          className="border-input bg-background min-h-11 w-full rounded-md border py-2 pr-16 pl-3"
+          disabled={disabled}
+          required
+        />
+        <button
+          type="button"
+          aria-label={t('auth.entry.showPassword')}
+          aria-pressed={visible}
+          onClick={() => setVisible((current) => !current)}
+          disabled={disabled}
+          className="text-primary absolute right-2 min-h-11 px-2 text-xs font-semibold"
+        >
+          {t('auth.entry.showPasswordToggle')}
+        </button>
+      </span>
       {hint && (
         <p id={hintId} className="text-muted-foreground text-xs leading-5">
           {hint}
@@ -314,7 +317,7 @@ export function AuthEntryPage({
           <input
             type="email"
             autoComplete="username"
-            className="border-input bg-background focus-visible:ring-ring min-h-11 rounded-md border px-3 outline-none focus-visible:ring-2"
+            className="border-input bg-background min-h-11 rounded-md border px-3"
             value={userId}
             onChange={(event) => setUserId(event.target.value)}
             disabled={phase === 'loading'}
@@ -366,7 +369,7 @@ export function AuthEntryPage({
           <input
             type="email"
             autoComplete="email"
-            className="border-input bg-background focus-visible:ring-ring min-h-11 rounded-md border px-3 outline-none focus-visible:ring-2"
+            className="border-input bg-background min-h-11 rounded-md border px-3"
             value={signupEmail}
             onChange={(event) => setSignupEmail(event.target.value)}
             disabled={signupPhase === 'loading'}
