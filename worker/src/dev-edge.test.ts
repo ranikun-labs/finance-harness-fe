@@ -289,9 +289,26 @@ describe('DEV same-origin edge finance method allowlist', () => {
     expect(await new Response(init.body as ArrayBuffer).text()).toBe(analysisBody);
   });
 
+  it('forwards the exact analysis POST with a query string unchanged', async () => {
+    const upstream = vi.fn(async () => json(200, { status: 200, message: 'ok' }));
+    await handleDevEdgeRequest(
+      browser('/api/finance/dart-earnings/analysis?x=1', {
+        method: 'POST',
+        headers: { authorization: 'Bearer a-token', 'content-type': 'application/json' },
+        body: JSON.stringify({ stockCode: '005930' }),
+      }),
+      env,
+      upstream,
+    );
+    expect(upstreamUrl(upstream)).toBe(`${GATEWAY}/api/finance/dart-earnings/analysis?x=1`);
+    expect(upstreamInit(upstream).method).toBe('POST');
+  });
+
   it.each([
     ['GET', '/api/finance/dart-earnings/analysis'],
     ['PUT', '/api/finance/dart-earnings/analysis'],
+    ['OPTIONS', '/api/finance/dart-earnings/analysis'],
+    ['HEAD', '/api/finance/dart-earnings/analysis'],
   ])(
     'answers %s %s with 405 and Allow: POST without reaching the Gateway',
     async (method, path) => {

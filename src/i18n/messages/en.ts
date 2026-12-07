@@ -822,6 +822,11 @@ export const en: Messages = {
       action: 'Sign in to look up earnings',
       backToAnalysis: 'Back to earnings lookup',
     },
+    signInUnavailable: {
+      title: 'Sign-in is not available right now',
+      description:
+        'Sign-in is not connected in this build, so earnings cannot be looked up. Try again later.',
+    },
     query: {
       title: 'Lookup conditions',
       stockCode: 'Stock code',

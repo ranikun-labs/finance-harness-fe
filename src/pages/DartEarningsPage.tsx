@@ -38,6 +38,11 @@ interface DartEarningsPageProps {
    * 생략하면 브라우저 `fetch`를 쓴다(운영 빌드, 토큰 없음).
    */
   fetchImpl?: DartEarningsFetch;
+  /**
+   * 이 빌드에서 로그인 연결이 켜져 있는지. 꺼져 있으면 401을 받아도 "로그인하기" 링크 대신
+   * 로그인 불가 안내를 보여준다(일지 신규 화면의 `authAvailable`과 같은 의미).
+   */
+  authAvailable?: boolean;
 }
 
 const PERIODS: readonly DartPeriod[] = ['Q1', 'H1', 'Q3', 'ANNUAL'];
@@ -71,7 +76,7 @@ type PageState =
   | { phase: 'idle' }
   | { phase: 'loading'; stockCode: string }
   | { phase: 'done'; stockCode: string; data: DartEarningsAnalysis }
-  | { phase: 'error'; message: string; signInRequired?: true };
+  | { phase: 'error'; message: string; signInRequired?: true; signInUnavailable?: true };
 
 const selectClass =
   'type-body text-foreground border-input bg-card rounded-control h-12 w-full min-w-0 border px-4';
@@ -80,7 +85,11 @@ const selectClass =
  * 기업 실적 조회 화면(`/app/analysis`). 종목코드·회계연도·기간·기준을 받아 BE 실적 질의 API를 호출하고
  * 결과를 `DartEarningsResult`로 보여준다. 입력 오류는 요청 전에 막고, 응답 오류는 수치 없이 안내한다.
  */
-export function DartEarningsPage({ queryAnalysis, fetchImpl }: DartEarningsPageProps) {
+export function DartEarningsPage({
+  queryAnalysis,
+  fetchImpl,
+  authAvailable = false,
+}: DartEarningsPageProps) {
   const { t } = useTranslation();
   const query: DartEarningsQuery =
     queryAnalysis ??
@@ -136,11 +145,15 @@ export function DartEarningsPage({ queryAnalysis, fetchImpl }: DartEarningsPageP
     if (controller.signal.aborted) return;
     if (result.ok === false) {
       if (result.error.kind === 'http' && result.error.status === 401) {
-        setState({
-          phase: 'error',
-          message: t('analysis.signInRequired.description'),
-          signInRequired: true,
-        });
+        setState(
+          authAvailable
+            ? {
+                phase: 'error',
+                message: t('analysis.signInRequired.description'),
+                signInRequired: true,
+              }
+            : { phase: 'error', message: '', signInUnavailable: true },
+        );
         return;
       }
       const message =
@@ -263,7 +276,15 @@ export function DartEarningsPage({ queryAnalysis, fetchImpl }: DartEarningsPageP
             </div>
           </Card>
         ) : null}
-        {state.phase === 'error' && !state.signInRequired ? (
+        {state.phase === 'error' && state.signInUnavailable ? (
+          <Card className="flex flex-col gap-3 p-5" role="alert">
+            <h2 className="type-section-title m-0">{t('analysis.signInUnavailable.title')}</h2>
+            <p className="type-supporting text-text-secondary m-0">
+              {t('analysis.signInUnavailable.description')}
+            </p>
+          </Card>
+        ) : null}
+        {state.phase === 'error' && !state.signInRequired && !state.signInUnavailable ? (
           <p
             className="type-supporting text-warning bg-warning-bg rounded-inset m-0 p-3"
             role="alert"

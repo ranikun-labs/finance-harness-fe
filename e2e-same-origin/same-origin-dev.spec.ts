@@ -245,3 +245,40 @@ test('reference signup, login, save, reload, re-login, logout and cross-account 
   expect(gateway.requestLog).toContain('POST /api/v1/auth/finance-reference/signup');
   expect(gateway.requestLog).toContain('POST /api/v1/auth/finance-reference/login');
 });
+
+test('the earnings lookup sends the login bearer on its POST only; an anonymous call is refused by the gateway', async ({
+  page,
+}) => {
+  const gateway = createMockGateway();
+  await routeApiThroughEdge(
+    page,
+    {
+      PUBLIC_ORIGIN: SIMULATED_PUBLIC_ORIGIN,
+      SIGNUP_RATE_LIMITER: ALLOW_ALL_LIMITER,
+      LOGIN_RATE_LIMITER: ALLOW_ALL_LIMITER,
+    },
+    gateway,
+  );
+  const email = `finance-analysis-${Date.now()}@example.test`;
+  await signup(page, email);
+
+  // 1. Anonymous POST reaches the gateway without a bearer and gets its 401 back through the edge.
+  const anonymous = await pageFetch(page, '/api/finance/dart-earnings/analysis', {
+    method: 'POST',
+    body: { stockCode: '900001', bsnsYear: 2025, period: 'Q3', basis: 'CONSOLIDATED' },
+  });
+  expect(anonymous.status).toBe(401);
+  expect(gateway.analysisLog.at(-1)).toEqual({ authorized: false, search: '' });
+
+  // 2. The app's own lookup attaches the login bearer to the analysis POST.
+  await login(page, email);
+  await navigateInApp(page, '/app/analysis');
+  await page.getByLabel('종목코드').fill('900001');
+  await page.getByLabel('회계연도').fill('2025');
+  await page.getByRole('button', { name: '조회하기' }).click();
+  await expect.poll(() => gateway.analysisLog.length).toBe(2);
+  expect(gateway.analysisLog.at(-1)).toEqual({ authorized: true, search: '' });
+  await expect(
+    page.getByRole('heading', { name: '실적을 조회하려면 로그인해 주세요' }),
+  ).toHaveCount(0);
+});
