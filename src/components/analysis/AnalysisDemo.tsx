@@ -11,7 +11,8 @@ import { MetricBarChart } from '@/components/analysis/MetricBarChart';
 import { RetrievalProgress } from '@/components/analysis/RetrievalProgress';
 import { SourceBlock } from '@/components/analysis/SourceBlock';
 import { Card } from '@/components/ui/card';
-import { figureKrw, formatEok, formatPct, krwToEok, periodParts } from '@/features/analysis/format';
+import { usePeriodText } from '@/components/analysis/usePeriodText';
+import { figureKrw, formatEok, formatPct, krwToEok } from '@/features/analysis/format';
 import type {
   AnalysisClaim,
   DartEarningsAnalysis,
@@ -48,10 +49,10 @@ export function AnalysisDemo({
   const [steps, setSteps] = useState(initialSteps);
   const periods = orderedPeriods(result);
   const current = result.current;
+  // 퍼센트 계산은 전체 OK일 때만 보인다. PARTIAL은 있는 값만 보이고 퍼센트는 미확인이다.
   const resultOk = result.status === 'OK';
   const unavailable = t('analysis.noValue');
-  const periodText = (figures: DartPeriodFigures) =>
-    t('analysis.periodLabel', periodParts(figures));
+  const periodText = usePeriodText();
   const metricRevenue = `${t('analysis.metricRevenue')} (${t('analysis.unitEok')})`;
   const metricProfit = `${t('analysis.metricOperatingIncome')} (${t('analysis.unitEok')})`;
 
@@ -82,7 +83,7 @@ export function AnalysisDemo({
     <div className="flex flex-col gap-6">
       <p className="type-meta text-text-tertiary m-0">{t('analysis.demoNotice')}</p>
 
-      {resultOk ? null : (
+      {result.status === 'OK' ? null : (
         <p className="type-supporting text-warning bg-warning-bg rounded-inset m-0 p-3">
           {t(`analysis.resultStatus.${result.status}`)}
         </p>
@@ -90,7 +91,7 @@ export function AnalysisDemo({
 
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <KpiCard
-          label={`${t('analysis.colOperatingMargin')} · ${periodParts(current).year} ${periodParts(current).quarter}`}
+          label={`${t('analysis.colOperatingMargin')} · ${periodText(current)}`}
           value={marginText}
           caption={t(
             current.basis === 'CONSOLIDATED'

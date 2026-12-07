@@ -1,5 +1,6 @@
 import { Badge } from '@/components/ui/badge';
-import { figureKrw, formatEok, krwToEok, periodParts } from '@/features/analysis/format';
+import { usePeriodText } from '@/components/analysis/usePeriodText';
+import { figureKrw, formatEok, krwToEok } from '@/features/analysis/format';
 import type { DartPeriodFigures } from '@/features/analysis/types';
 import { useTranslation } from '@/i18n/I18nContext';
 
@@ -16,11 +17,6 @@ function useFigureText() {
     const eok = krwToEok(figureKrw(figures, field));
     return eok === null ? t('analysis.noValue') : formatEok(eok);
   };
-}
-
-function usePeriodText() {
-  const { t } = useTranslation();
-  return (figures: DartPeriodFigures) => t('analysis.periodLabel', periodParts(figures));
 }
 
 /**

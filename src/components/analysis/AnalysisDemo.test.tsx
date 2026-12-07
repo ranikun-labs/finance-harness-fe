@@ -45,4 +45,21 @@ describe('AnalysisDemo 결측·방어 로직', () => {
     const { container } = renderDemo(DEMO_ANALYSIS);
     expect(container.textContent).toContain('매출액 (억 원) 추이');
   });
+
+  it('H1 보고서 라벨은 "2026 Q2 (3개월)"이다', () => {
+    const { container } = renderDemo(DEMO_ANALYSIS);
+    expect(container.textContent).toContain('2026 Q2 (3개월)');
+  });
+
+  it('UNSUPPORTED_CURRENCY 상태는 안내 문구를 보이고 수치를 숨긴다', () => {
+    renderDemo({ ...DEMO_ANALYSIS, status: 'UNSUPPORTED_CURRENCY' });
+    expect(screen.getByText(/통화는 지원하지 않아/)).toBeInTheDocument();
+    expect(screen.queryByText('-4.4%')).toBeNull();
+  });
+
+  it('PARTIAL은 안내 문구를 보이고 퍼센트는 미확인이다', () => {
+    renderDemo({ ...DEMO_ANALYSIS, status: 'PARTIAL' });
+    expect(screen.getByText(/일부 값만 확인되었습니다/)).toBeInTheDocument();
+    expect(screen.queryByText('-4.4%')).toBeNull();
+  });
 });

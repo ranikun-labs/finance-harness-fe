@@ -5,8 +5,9 @@
  * 규칙 (스키마 계약):
  * - `null`은 결측·실패다. 0이 아니며 화면에서는 "미확인"으로 표시한다.
  * - 기간 객체(`previousQuarter`, `priorYear`)가 `null`이면 그 기간은 조회되지 않은 것이다.
- * - `status`가 OK가 아니면 그 기간의 수치는 전부 `null`이다.
- * - 보고서의 `revenueKrw`·`operatingProfitKrw`는 해당 분기 3개월 금액이다(H1·Q3 포함).
+ * - `status`가 OK·PARTIAL이 아니면 그 기간의 수치는 전부 `null`이다. PARTIAL은 있는 값만 채우고 없는 값은 `null`이다.
+ * - 기간 라벨은 `valueScope`·`fiscalQuarter`로 만든다. 예: H1 보고서 = QUARTER_3M + Q2 → "2026 Q2 (3개월)".
+ * - `priorYear`는 직전 분기 조회가 한도 초과일 때 `null`일 수 있다.
  * - 순이익 필드는 스키마에 없으므로 화면에 순이익 행을 만들지 않는다.
  */
 
@@ -18,18 +19,30 @@ export type DartResultStatus =
   | 'INVALID_REQUEST'
   | 'UNKNOWN_COMPANY'
   | 'UPSTREAM_ERROR'
+  | 'UNSUPPORTED_CURRENCY'
+  | 'UPSTREAM_MAINTENANCE'
+  | 'PARTIAL'
   | 'UNKNOWN';
 
 export type DartPeriod = 'Q1' | 'H1' | 'Q3' | 'ANNUAL';
+
+/** 금액이 덮는 기간 범위. QUARTER_3M은 3개월, ANNUAL_12M은 12개월 금액이다. */
+export type DartValueScope = 'QUARTER_3M' | 'ANNUAL_12M';
+
+/** 기간 라벨용 분기. 연간 보고서는 null이다. */
+export type DartFiscalQuarter = 'Q1' | 'Q2' | 'Q3';
 
 export type DartBasis = 'CONSOLIDATED' | 'SEPARATE';
 
 export interface DartPeriodFigures {
   status: DartResultStatus;
+  /** 회계연도. */
   bsnsYear: number;
   period: DartPeriod;
+  valueScope: DartValueScope;
+  fiscalQuarter: DartFiscalQuarter | null;
   basis: DartBasis;
-  /** 보고서명(출처 메타). 기간 라벨로 쓰지 않는다. */
+  /** 보고서명(출처 메타, 40자 이하). 정제에 실패하면 null. 기간 라벨로 쓰지 않는다. */
   reportedPeriodLabel: string | null;
   /** 접수번호, 14자리. */
   rceptNo: string | null;
