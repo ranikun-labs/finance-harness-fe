@@ -104,4 +104,18 @@ describe('출처 링크 허용 목록', () => {
     expect(safeSourceUrl('https://dart.fss.or.kr:8443/x')).toBeNull();
     expect(safeSourceUrl('https://DART.fss.or.kr/x')).toBe('https://dart.fss.or.kr/x');
   });
+
+  // URL 파서는 기본 포트(443)와 빈 포트(`:`)를 port `''`로 정규화해 버린다.
+  // 입력에 포트를 명시했으면 기본 포트여도 거부해야 한다(RPL-308 N4).
+  it('기본 포트(:443)나 빈 포트(:)를 명시한 URL도 거부한다', () => {
+    expect(safeSourceUrl('https://dart.fss.or.kr:443/x')).toBeNull();
+    expect(safeSourceUrl('https://dart.fss.or.kr:/x')).toBeNull();
+    expect(safeSourceUrl('https://dart.fss.or.kr:443?rcpNo=1')).toBeNull();
+  });
+
+  it('통과한 값은 입력 문자열이 아니라 정규화된 href를 돌려준다', () => {
+    expect(safeSourceUrl('https://DART.fss.or.kr/dsaf001/main.do?rcpNo=1#top')).toBe(
+      'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=1#top',
+    );
+  });
 });
