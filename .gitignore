@@ -40,3 +40,6 @@ android/
 
 # Generated DEV Worker configuration (contains protected binding ID)
 .wrangler.dev.generated-*.toml
+
+# 실행 검증 증거 (docs/verification.md) - 커밋하지 않는다
+.artifacts/
