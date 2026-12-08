@@ -46,14 +46,30 @@ const OK_RESULT: DartEarningsAnalysis = {
   interpretation: { status: 'GENERATED', text: GENERATED_TEXT },
 };
 
+// BE 계약 v2 §9: 최상위 status = current.status. DATA_SOURCE_NOT_CONFIGURED만 current가 null이다.
+// NO_DATA 등 비정상 상태는 current 객체(원인 status, 수치 null)와 metrics 객체(값 null)를 준다.
 const NO_DATA_RESULT: DartEarningsAnalysis = {
   ...OK_RESULT,
   status: 'NO_DATA',
-  current: null,
-  metrics: null,
-  currency: null,
-  disclosureStatus: null,
-  retrievedAtKst: null,
+  current: {
+    ...CURRENT,
+    status: 'NO_DATA',
+    revenueKrw: null,
+    operatingProfitKrw: null,
+    reportedPeriodLabel: null,
+    rceptNo: null,
+    rceptDate: null,
+    originalUrl: null,
+    notes: ['조회 상태: NO_DATA'],
+  },
+  metrics: {
+    operatingMarginPct: null,
+    revenueQoqPct: null,
+    operatingProfitQoqPct: null,
+    revenueYoyPct: null,
+    operatingProfitYoyPct: null,
+  },
+  notes: ['조회 상태: NO_DATA'],
   interpretation: { status: 'GENERATED', text: GENERATED_TEXT },
 };
 

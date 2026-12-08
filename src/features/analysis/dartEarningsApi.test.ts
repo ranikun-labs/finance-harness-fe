@@ -155,6 +155,31 @@ describe('응답 파싱', () => {
     expect(parsed?.metrics).toBeNull();
   });
 
+  it('비정상 상태(NO_DATA)는 최상위 status와 current.status가 같고 current 객체·수치 null이다(계약 v2 §9)', () => {
+    const parsed = parseDartEarningsAnalysis({
+      ...OK_BODY,
+      status: 'NO_DATA',
+      current: {
+        ...OK_BODY.current,
+        status: 'NO_DATA',
+        revenueKrw: null,
+        operatingProfitKrw: null,
+      },
+      metrics: {
+        operatingMarginPct: null,
+        revenueQoqPct: null,
+        operatingProfitQoqPct: null,
+        revenueYoyPct: null,
+        operatingProfitYoyPct: null,
+      },
+    });
+    expect(parsed?.status).toBe('NO_DATA');
+    expect(parsed?.current?.status).toBe('NO_DATA');
+    expect(parsed?.current?.revenueKrw).toBeNull();
+    expect(parsed?.metrics?.operatingMarginPct).toBeNull();
+    expect(parsed?.currency).toBe('KRW');
+  });
+
   it('면책 문구·요청·해석 축이 없으면 형식 불일치(null)다', () => {
     const { disclaimer: _omit, ...noDisclaimer } = OK_BODY;
     void _omit;
