@@ -29,3 +29,7 @@ route/navigation/accessibility/protected-contract 구현 guard만 소유한다. 
 
 프론트엔드 전체 실행 순서·단계 경계·현재 위치는 `docs/frontend-roadmap.md`가 기준이다.
 새 작업을 시작하기 전에 현재 STEP과 해당 단계에서 허용/금지되는 범위를 그 문서에서 확인한다.
+
+## 실행 검증
+
+- Launch·Doctor·Drive·Evidence·Cleanup 절차: `docs/verification.md`
