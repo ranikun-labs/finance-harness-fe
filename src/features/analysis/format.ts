@@ -68,12 +68,17 @@ export function safeSourceUrl(url: string | null): string | null {
   if (!url) return null;
   try {
     const parsed = new URL(url);
+    // `URL.port`는 기본 포트(:443)와 빈 포트(:)를 ''로 정규화한다. 입력 authority를 직접 본다.
+    const authority = /^https:\/\/([^/?#\s]*)/i.exec(url.trim())?.[1] ?? '';
+    const explicitPort = /:\d*$/.test(authority);
     const allowed =
       parsed.protocol === 'https:' &&
       parsed.hostname === DART_HOST &&
       parsed.username === '' &&
       parsed.password === '' &&
-      parsed.port === '';
+      parsed.port === '' &&
+      !explicitPort &&
+      !authority.includes('@');
     return allowed ? parsed.href : null;
   } catch {
     return null;
