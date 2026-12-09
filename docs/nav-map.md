@@ -14,8 +14,8 @@ P0 Primary IA는 **검토 / 저널** 두 개다. `/app`은 Home dashboard가 아
 navigation은 current contract가 아니다.
 
 `/app`의 최근 기록 영역은 로그인 사용자에게만 본인 Journal 최대 2건을 서버 순서대로
-보여주는 **부분 개인화**다(RPL-455). 비로그인에는 표시 전용 예시만 보이고 클릭해도
-이동하지 않는다. 인증 상태 확인 중·조회 중·0건·실패·인증 만료(401)는 각각 다른 상태다.
+보여주는 **부분 개인화**다(RPL-455). 비로그인에는 예시 기록이 보이며, 예시 기록은 표시 전용이라
+클릭해도 이동하지 않는다. 예시 질문 버튼은 검토 시작으로 그대로 동작한다. 인증 상태 확인 중·조회 중·0건·실패·인증 만료(401)는 각각 다른 상태다.
 Home dashboard는 아직 아니다. 정본: finance-harness-docs
 `service-policy/finance-ux-delta-auth-journal-handoff.md` 6A절.
 
