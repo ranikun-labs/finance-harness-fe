@@ -345,22 +345,44 @@ function renderTree(
 }
 
 describe('HomePage / recent records by auth state (RPL-455)', () => {
-  it('guest makes no journal call and the example cards are display-only', async () => {
+  it('guest makes no journal call and example records are display-only', async () => {
     const { port, pending } = controlledPort();
     renderTree(GUEST, port);
     await flush();
 
     expect(port.list).not.toHaveBeenCalled();
     expect(pending).toHaveLength(0);
+    const recordsNotice = screen.getByText(ko.app.home.recentRecords.sampleNotice);
+    const recordsSection = recordsNotice.closest('section')!;
+    // 섹션 헤더의 "전체 기록 보기"는 기록이 아니므로 기록 목록(ul) 안만 본다.
+    const recordList = recordsSection.querySelector('ul')!;
+    expect(within(recordList).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(recordList).queryByRole('link')).not.toBeInTheDocument();
+    const titles = within(recordList).getAllByRole('listitem');
+    expect(titles).toHaveLength(2);
+    titles.forEach((item) => expect(within(item).queryByRole('link')).not.toBeInTheDocument());
+  });
+
+  it.each([
+    ['guest', GUEST],
+    ['unknown', { state: 'unknown' } as AuthPresentationConsumer],
+  ])('keeps example questions as start buttons for %s (RPL-455 F1)', (_label, auth) => {
+    renderTree(auth);
     const example = ko.app.home.examples.items.etf;
-    expect(screen.getByText(example).closest('li')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: example })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: example })).not.toBeInTheDocument();
-    const examplesSection = screen
-      .getByRole('heading', { name: ko.app.home.examples.heading })
-      .closest('section')!;
-    expect(within(examplesSection).queryByRole('button')).not.toBeInTheDocument();
-    expect(within(examplesSection).queryByRole('link')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: example }));
+
+    expect(screen.getByTestId('location').textContent).toMatch(/^\/app\/ask\?ref=/);
+    expect(screen.getByTestId('location-state')).toHaveTextContent('loading');
+  });
+
+  it('keeps example questions as start buttons for an authenticated user (RPL-455 F1)', async () => {
+    const { port, pending } = controlledPort();
+    renderTree({ state: 'authenticated', generation: 1 }, port);
+    await waitFor(() => expect(pending).toHaveLength(1));
+
+    fireEvent.click(screen.getByRole('button', { name: ko.app.home.examples.items.loss }));
+    expect(screen.getByTestId('location').textContent).toMatch(/^\/app\/ask\?ref=/);
+    expect(screen.getByTestId('location-state')).toHaveTextContent('loading');
   });
 
   it('shows at most two personal records in server order with limit 2', async () => {
@@ -381,7 +403,7 @@ describe('HomePage / recent records by auth state (RPL-455)', () => {
     const rows = Array.from(container.querySelectorAll('[data-journal-id]'));
     expect(rows.map((row) => row.getAttribute('data-journal-id'))).toEqual(['j-1', 'j-2']);
     expect(screen.queryByText('ASSET-THREE')).not.toBeInTheDocument();
-    expect(screen.queryByText(ko.app.home.examples.items.etf)).not.toBeInTheDocument();
+    expect(screen.queryByText(ko.app.home.recentRecords.sampleNotice)).not.toBeInTheDocument();
   });
 
   it('shows a loading state without example or personal data first', async () => {
@@ -390,7 +412,7 @@ describe('HomePage / recent records by auth state (RPL-455)', () => {
     await flush();
 
     expect(screen.getByText(ko.app.journalList.loading.title)).toBeInTheDocument();
-    expect(screen.queryByText(ko.app.home.examples.items.etf)).not.toBeInTheDocument();
+    expect(screen.queryByText(ko.app.home.recentRecords.sampleNotice)).not.toBeInTheDocument();
     expect(screen.queryByText(ko.app.home.empty.title)).not.toBeInTheDocument();
     expect(pending).toHaveLength(1);
   });
@@ -418,7 +440,7 @@ describe('HomePage / recent records by auth state (RPL-455)', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent(ko.app.journalList.error.title);
     expect(screen.queryByText(ko.app.home.empty.title)).not.toBeInTheDocument();
-    expect(screen.queryByText(ko.app.home.examples.items.etf)).not.toBeInTheDocument();
+    expect(screen.queryByText(ko.app.home.recentRecords.sampleNotice)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: ko.app.journalList.error.retry }));
     await waitFor(() => expect(pending).toHaveLength(2));
@@ -445,7 +467,7 @@ describe('HomePage / recent records by auth state (RPL-455)', () => {
     await flush();
 
     expect(screen.getByText(ko.app.home.recentRecords.checking)).toBeInTheDocument();
-    expect(screen.queryByText(ko.app.home.examples.items.etf)).not.toBeInTheDocument();
+    expect(screen.queryByText(ko.app.home.recentRecords.sampleNotice)).not.toBeInTheDocument();
     expect(port.list).not.toHaveBeenCalled();
     expect(pending).toHaveLength(0);
   });
@@ -499,7 +521,7 @@ describe('HomePage / recent records by auth state (RPL-455)', () => {
 
     view.rerender(<Tree locale="ko" auth={GUEST} port={port} />);
     expect(screen.queryByText('ASSET-A')).not.toBeInTheDocument();
-    expect(screen.getByText(ko.app.home.examples.items.etf)).toBeInTheDocument();
+    expect(screen.getByText(ko.app.home.recentRecords.sampleNotice)).toBeInTheDocument();
 
     view.rerender(
       <Tree locale="ko" auth={{ state: 'authenticated', generation: 3 }} port={port} />,
@@ -510,20 +532,35 @@ describe('HomePage / recent records by auth state (RPL-455)', () => {
     expect(screen.queryByText('ASSET-A')).not.toBeInTheDocument();
   });
 
-  it('shows auth-required without examples when the session expires mid-view', async () => {
+  it('shows auth-required without example records when the session expires mid-view', async () => {
     const { port, pending } = controlledPort();
     const view = renderTree({ state: 'authenticated', generation: 1 }, port);
     await waitFor(() => expect(pending).toHaveLength(1));
 
-    // 실제 흐름: 401 응답 처리 중 세션이 무효화되어 guest로 바뀐 뒤 401 결과가 도착한다.
+    // 실제 순서: 401 결과가 먼저 도착하고(이때 세션은 gen1 인증 상태로 렌더 중), 이후 guest로 전환된다.
+    await act(async () => {
+      pending[0].resolve(unauthorized());
+    });
+    view.rerender(<Tree locale="ko" auth={GUEST} port={port} />);
+
+    expect(screen.getByText(ko.app.journalList.signInRequired.title)).toBeInTheDocument();
+    expect(screen.queryByText(ko.app.home.recentRecords.sampleNotice)).not.toBeInTheDocument();
+    expect(screen.queryByText('ASSET-A')).not.toBeInTheDocument();
+  });
+
+  it('keeps guest example records after explicit logout when a late gen1 401 arrives (RPL-455 F3)', async () => {
+    const { port, pending } = controlledPort();
+    const view = renderTree({ state: 'authenticated', generation: 1 }, port);
+    await waitFor(() => expect(pending).toHaveLength(1));
+
     view.rerender(<Tree locale="ko" auth={GUEST} port={port} />);
     await act(async () => {
       pending[0].resolve(unauthorized());
     });
 
-    expect(screen.getByText(ko.app.journalList.signInRequired.title)).toBeInTheDocument();
-    expect(screen.queryByText(ko.app.home.examples.items.etf)).not.toBeInTheDocument();
-    expect(screen.queryByText('ASSET-A')).not.toBeInTheDocument();
+    expect(screen.queryByText(ko.app.journalList.signInRequired.title)).not.toBeInTheDocument();
+    expect(screen.getByText(ko.app.home.recentRecords.sampleNotice)).toBeInTheDocument();
+    expect(screen.getByText(ko.app.home.examples.items.etf)).toBeInTheDocument();
   });
 
   it('keeps the question flow unchanged for logged-in users', async () => {

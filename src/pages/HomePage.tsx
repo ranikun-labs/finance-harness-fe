@@ -1,4 +1,12 @@
-import { useCallback, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
@@ -32,8 +40,8 @@ const EXAMPLE_KEYS = ['etf', 'earnings', 'loss'] as const;
 const RECENT_RECORD_LIMIT = 2;
 
 /**
- * 비로그인 예시 기록 한 건. 텍스트 메타 + divider 행으로 표시하며, 링크·버튼이 아니다.
- * 본인 기록이 아니라는 안내(sampleNotice)와 함께 보인다.
+ * 비로그인 예시 기록 한 건(표시 전용). 텍스트 메타 + divider 행이며 링크·버튼이 아니다.
+ * 본인 기록이 아니라는 안내(sampleNotice)와 함께 보인다. 예시 질문 버튼과는 별개다.
  */
 function ExampleRecordRow({ entry }: { entry: JournalEntry }) {
   const { t, locale } = useTranslation();
@@ -59,7 +67,7 @@ function ExampleRecordRow({ entry }: { entry: JournalEntry }) {
   );
 }
 
-/** 401 전용 인증 필요 상태. 일반 실패·0건과 구분하고 예시로 대체하지 않는다. */
+/** 401 전용 인증 필요 상태. 일반 실패·0건과 구분하고 예시 기록으로 대체하지 않는다. */
 function RecentAuthRequired() {
   const { t } = useTranslation();
   const state: AuthEntryLocationState = {
@@ -88,7 +96,8 @@ function RecentAuthRequired() {
 }
 
 interface PersonalRecentRecordsProps {
-  onAuthExpired: () => void;
+  generation: number | undefined;
+  onAuthExpired: (expiredFor: number | undefined) => void;
   onFocusQuestion: () => void;
 }
 
@@ -96,20 +105,24 @@ interface PersonalRecentRecordsProps {
  * 로그인 사용자 전용. 부모가 인증 세대(generation)를 key로 걸어 두므로 세대가 바뀌면
  * 이 컴포넌트가 unmount되고, 이전 세대의 조회 결과·늦은 응답은 hook의 abort/requestId로 버려진다.
  */
-function PersonalRecentRecords({ onAuthExpired, onFocusQuestion }: PersonalRecentRecordsProps) {
+function PersonalRecentRecords({
+  generation,
+  onAuthExpired,
+  onFocusQuestion,
+}: PersonalRecentRecordsProps) {
   const { t } = useTranslation();
   const basePort = useJournalReadPort();
   const port = useMemo<JournalReadPort>(
     () => ({
       list: async (request?: JournalListRequest) => {
+        // 이 래퍼는 생성 시점의 세대에 묶인다. 401은 그 세대의 요청이 받은 결과로만 신고한다.
         const result = await basePort.list(request);
-        // 401은 인증 세션 쪽에서 이미 무효화된 뒤 도착한다. 이 신호로 부모가 인증 필요 상태를 기억한다.
-        if (!result.ok && result.error.status === 401) onAuthExpired();
+        if (!result.ok && result.error.status === 401) onAuthExpired(generation);
         return result;
       },
       detail: (journalId, signal) => basePort.detail(journalId, signal),
     }),
-    [basePort, onAuthExpired],
+    [basePort, generation, onAuthExpired],
   );
   const { state, retry } = useJournalList({ port, limit: RECENT_RECORD_LIMIT });
 
@@ -178,19 +191,35 @@ export function HomePage() {
     (location.state as ReviewStartLocationState | null);
   const [question, setQuestion] = useState(locationState?.prefill ?? '');
   const [hasValidationError, setHasValidationError] = useState(false);
-  const [authExpired, setAuthExpired] = useState(false);
+  const [expiredGeneration, setExpiredGeneration] = useState<number | null>(null);
+  const renderedGenerationRef = useRef<number | undefined>(undefined);
   const questionRef = useRef<HTMLTextAreaElement>(null);
   const guestExamples = [...JOURNAL_ENTRIES]
     .sort((left, right) => right.recordedAt.localeCompare(left.recordedAt))
     .slice(0, RECENT_RECORD_LIMIT);
 
-  const handleAuthExpired = useCallback(() => setAuthExpired(true), []);
+  // 마지막으로 커밋된 인증 세대를 기억한다. 로그인 상태로 커밋되지 않은 세대의 401은 세션 만료로 보지 않는다.
+  useEffect(() => {
+    renderedGenerationRef.current = authState === 'authenticated' ? generation : undefined;
+  });
+
+  const handleAuthExpired = useCallback((expiredFor: number | undefined) => {
+    if (expiredFor !== undefined && renderedGenerationRef.current === expiredFor) {
+      setExpiredGeneration(expiredFor);
+    }
+  }, []);
   const focusQuestion = useCallback(() => questionRef.current?.focus(), []);
 
-  // 다시 로그인해 인증 세대가 살아나면 만료 상태를 해제한다(렌더 중 상태 조정 패턴).
-  if (authState === 'authenticated' && authExpired) setAuthExpired(false);
+  // 같은 세대가 계속 인증 상태인 동안에는 만료 표시를 유지하고, 다른 세대로 바뀔 때만 해제한다(렌더 중 상태 조정).
+  if (
+    expiredGeneration !== null &&
+    authState === 'authenticated' &&
+    generation !== expiredGeneration
+  ) {
+    setExpiredGeneration(null);
+  }
   // 401로 세션이 무효화되면 상태는 guest가 되지만, 예시 기록으로 대체하지 않고 인증 필요 상태를 유지한다.
-  const showAuthExpired = authState === 'guest' && authExpired;
+  const showAuthExpired = authState === 'guest' && expiredGeneration !== null;
 
   function startReview(value = question) {
     const trimmedQuestion = value.trim();
@@ -264,22 +293,22 @@ export function HomePage() {
         </form>
       </Card>
 
-      {authState === 'guest' && !showAuthExpired && (
-        <section
-          className="flex min-w-0 flex-col gap-1"
-          aria-label={t('app.home.examples.heading')}
-        >
-          <SectionHeader title={t('app.home.examples.heading')} />
-          {/* 예시 문구는 표시 전용이다. 버튼·링크가 아니므로 클릭해도 아무 일도 일어나지 않는다. */}
-          <ul className="divide-border -mx-3 divide-y">
-            {EXAMPLE_KEYS.map((key) => (
-              <li key={key} className="type-body text-text-secondary px-3 py-3 break-keep">
+      <section className="flex min-w-0 flex-col gap-1" aria-label={t('app.home.examples.heading')}>
+        <SectionHeader title={t('app.home.examples.heading')} />
+        <ul className="divide-border -mx-3 divide-y">
+          {EXAMPLE_KEYS.map((key) => (
+            <li key={key}>
+              <button
+                type="button"
+                onClick={() => startReview(t(`app.home.examples.items.${key}`))}
+                className="type-body text-foreground hover:bg-control rounded-inset min-h-14 w-full px-3 py-3 text-left break-keep transition-colors"
+              >
                 {t(`app.home.examples.items.${key}`)}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <section
         className="flex min-w-0 flex-col gap-1"
@@ -304,6 +333,7 @@ export function HomePage() {
           <Card className="min-w-0 p-0">
             <PersonalRecentRecords
               key={generation ?? 0}
+              generation={generation}
               onAuthExpired={handleAuthExpired}
               onFocusQuestion={focusQuestion}
             />
