@@ -252,7 +252,10 @@ export function AppRouter({
       ? 'production'
       : 'test'
     : journalCreateMode;
-  const activePresentation = authPresentation ?? { state: authSnapshot.state };
+  const activePresentation = authPresentation ?? {
+    state: authSnapshot.state,
+    generation: authSnapshot.session?.epoch,
+  };
 
   return (
     <JournalEditFetchContext.Provider value={referenceAuthEnabled ? financeAuth.fetch : undefined}>

@@ -23,6 +23,12 @@ export type AuthPresentationState = 'unknown' | 'guest' | 'authenticated';
 
 export interface AuthPresentationConsumer {
   state: AuthPresentationState;
+  /**
+   * Read-only auth generation (the reference session epoch). It changes on login,
+   * logout, expiry and account switch, so screens can drop data loaded for an older
+   * generation. Absent when there is no session. Not an identity value.
+   */
+  generation?: number;
 }
 
 /**
