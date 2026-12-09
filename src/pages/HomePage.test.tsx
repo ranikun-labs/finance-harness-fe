@@ -1,8 +1,17 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { APP_ROUTE_PATHS } from '@/constants/routes';
+import { APP_ROUTE_PATHS, AUTH_ROUTE_PATHS } from '@/constants/routes';
+import { AuthPresentationProvider } from '@/features/auth/AuthPresentationContext';
+import type { AuthPresentationConsumer } from '@/features/auth/authPresentation';
+import { JournalReadPortProvider } from '@/features/journal-read/JournalReadPortContext';
+import type { JournalListResponse } from '@/features/journal-read/adapter/journalReadResponse';
+import type {
+  JournalListRequest,
+  JournalReadPort,
+  JournalReadResult,
+} from '@/features/journal-read/model/journalReadPort';
 import { I18nProvider } from '@/i18n/I18nContext';
 import { en } from '@/i18n/messages/en';
 import { ko } from '@/i18n/messages/ko';
@@ -24,15 +33,33 @@ function LocationProbe() {
   );
 }
 
-function renderPage(locale: 'ko' | 'en' = 'ko') {
-  return render(
+const GUEST: AuthPresentationConsumer = { state: 'guest' };
+
+function Tree({
+  locale,
+  auth,
+  port,
+}: {
+  locale: 'ko' | 'en';
+  auth: AuthPresentationConsumer;
+  port?: JournalReadPort;
+}) {
+  return (
     <MemoryRouter initialEntries={[APP_ROUTE_PATHS.appHome]}>
       <I18nProvider locale={locale}>
-        <HomePage />
+        <AuthPresentationProvider value={auth}>
+          <JournalReadPortProvider port={port}>
+            <HomePage />
+          </JournalReadPortProvider>
+        </AuthPresentationProvider>
         <LocationProbe />
       </I18nProvider>
-    </MemoryRouter>,
+    </MemoryRouter>
   );
+}
+
+function renderPage(locale: 'ko' | 'en' = 'ko', auth: AuthPresentationConsumer = GUEST) {
+  return render(<Tree locale={locale} auth={auth} />);
 }
 
 describe('HomePage / Review Start', () => {
@@ -246,5 +273,269 @@ describe('HomePage / Review Start', () => {
       expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
+  });
+});
+
+type ListItem = JournalListResponse['items'][number];
+
+function listItem(journalId: string, assetName: string): ListItem {
+  return {
+    journalId,
+    type: 'investment',
+    occurredAt: '2026-08-12T14:30:15.123',
+    timeZone: 'Asia/Seoul',
+    assetName,
+    action: 'buy',
+  } as ListItem;
+}
+
+function listResponse(items: ListItem[]): JournalReadResult<JournalListResponse> {
+  return { ok: true, data: { items, nextCursor: null } };
+}
+
+function unauthorized(): JournalReadResult<JournalListResponse> {
+  return { ok: false, error: { code: 'read_failed', status: 401 } };
+}
+
+function serverError(): JournalReadResult<JournalListResponse> {
+  return { ok: false, error: { code: 'read_failed', status: 500 } };
+}
+
+/** 호출마다 pending 목록에 쌓이고, 테스트가 원하는 시점에 응답을 넣는다. */
+function controlledPort() {
+  const pending: Array<{
+    request?: JournalListRequest;
+    resolve: (result: JournalReadResult<JournalListResponse>) => void;
+  }> = [];
+  const port: JournalReadPort = {
+    list: vi.fn(
+      (request?: JournalListRequest) =>
+        new Promise<JournalReadResult<JournalListResponse>>((resolve) => {
+          pending.push({ request, resolve });
+        }),
+    ),
+    detail: async () => ({ ok: false as const, error: { code: 'read_failed' as const } }),
+  };
+  return { port, pending };
+}
+
+async function flush() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
+async function settle(
+  pending: ReturnType<typeof controlledPort>['pending'],
+  index: number,
+  result: JournalReadResult<JournalListResponse>,
+) {
+  await waitFor(() => expect(pending[index]).toBeDefined());
+  await act(async () => {
+    pending[index].resolve(result);
+  });
+}
+
+function renderTree(
+  auth: AuthPresentationConsumer,
+  port?: JournalReadPort,
+  locale: 'ko' | 'en' = 'ko',
+) {
+  return render(<Tree locale={locale} auth={auth} port={port} />);
+}
+
+describe('HomePage / recent records by auth state (RPL-455)', () => {
+  it('guest makes no journal call and the example cards are display-only', async () => {
+    const { port, pending } = controlledPort();
+    renderTree(GUEST, port);
+    await flush();
+
+    expect(port.list).not.toHaveBeenCalled();
+    expect(pending).toHaveLength(0);
+    const example = ko.app.home.examples.items.etf;
+    expect(screen.getByText(example).closest('li')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: example })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: example })).not.toBeInTheDocument();
+    const examplesSection = screen
+      .getByRole('heading', { name: ko.app.home.examples.heading })
+      .closest('section')!;
+    expect(within(examplesSection).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(examplesSection).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('shows at most two personal records in server order with limit 2', async () => {
+    const { port, pending } = controlledPort();
+    const { container } = renderTree({ state: 'authenticated', generation: 1 }, port);
+
+    await settle(
+      pending,
+      0,
+      listResponse([
+        listItem('j-1', 'ASSET-ONE'),
+        listItem('j-2', 'ASSET-TWO'),
+        listItem('j-3', 'ASSET-THREE'),
+      ]),
+    );
+
+    expect(pending[0].request?.limit).toBe(2);
+    const rows = Array.from(container.querySelectorAll('[data-journal-id]'));
+    expect(rows.map((row) => row.getAttribute('data-journal-id'))).toEqual(['j-1', 'j-2']);
+    expect(screen.queryByText('ASSET-THREE')).not.toBeInTheDocument();
+    expect(screen.queryByText(ko.app.home.examples.items.etf)).not.toBeInTheDocument();
+  });
+
+  it('shows a loading state without example or personal data first', async () => {
+    const { port, pending } = controlledPort();
+    renderTree({ state: 'authenticated', generation: 1 }, port);
+    await flush();
+
+    expect(screen.getByText(ko.app.journalList.loading.title)).toBeInTheDocument();
+    expect(screen.queryByText(ko.app.home.examples.items.etf)).not.toBeInTheDocument();
+    expect(screen.queryByText(ko.app.home.empty.title)).not.toBeInTheDocument();
+    expect(pending).toHaveLength(1);
+  });
+
+  it('shows the empty state and the CTA focuses the question input without an error', async () => {
+    const { port, pending } = controlledPort();
+    renderTree({ state: 'authenticated', generation: 1 }, port);
+    await settle(pending, 0, listResponse([]));
+
+    expect(screen.getByText(ko.app.home.empty.title)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: ko.app.home.empty.action }));
+
+    expect(screen.getByRole('textbox', { name: ko.app.home.question.label })).toHaveFocus();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: ko.app.home.question.label })).toHaveAttribute(
+      'aria-invalid',
+      'false',
+    );
+  });
+
+  it('shows a distinct error state with retry that re-requests', async () => {
+    const { port, pending } = controlledPort();
+    renderTree({ state: 'authenticated', generation: 1 }, port);
+    await settle(pending, 0, serverError());
+
+    expect(screen.getByRole('alert')).toHaveTextContent(ko.app.journalList.error.title);
+    expect(screen.queryByText(ko.app.home.empty.title)).not.toBeInTheDocument();
+    expect(screen.queryByText(ko.app.home.examples.items.etf)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: ko.app.journalList.error.retry }));
+    await waitFor(() => expect(pending).toHaveLength(2));
+    await settle(pending, 1, listResponse([listItem('j-9', 'RETRIED')]));
+    expect(screen.getByText('RETRIED')).toBeInTheDocument();
+  });
+
+  it('shows an auth-required state on 401, never examples or an empty state', async () => {
+    const { port, pending } = controlledPort();
+    renderTree({ state: 'authenticated', generation: 1 }, port);
+    await settle(pending, 0, unauthorized());
+
+    expect(screen.getByText(ko.app.journalList.signInRequired.title)).toBeInTheDocument();
+    expect(screen.queryByText(ko.app.journalList.error.title)).not.toBeInTheDocument();
+    expect(screen.queryByText(ko.app.home.empty.title)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: ko.app.journalList.signInRequired.action }),
+    ).toHaveAttribute('href', AUTH_ROUTE_PATHS.entry);
+  });
+
+  it('shows a checking state while auth is unknown and makes no personal call', async () => {
+    const { port, pending } = controlledPort();
+    renderTree({ state: 'unknown' }, port);
+    await flush();
+
+    expect(screen.getByText(ko.app.home.recentRecords.checking)).toBeInTheDocument();
+    expect(screen.queryByText(ko.app.home.examples.items.etf)).not.toBeInTheDocument();
+    expect(port.list).not.toHaveBeenCalled();
+    expect(pending).toHaveLength(0);
+  });
+
+  it('drops generation A records on switch and ignores a late A response for B', async () => {
+    const { port, pending } = controlledPort();
+    const view = renderTree({ state: 'authenticated', generation: 1 }, port);
+    await waitFor(() => expect(pending).toHaveLength(1));
+
+    view.rerender(
+      <Tree locale="ko" auth={{ state: 'authenticated', generation: 2 }} port={port} />,
+    );
+    await waitFor(() => expect(pending).toHaveLength(2));
+
+    await act(async () => {
+      pending[0].resolve(listResponse([listItem('a-1', 'ASSET-A')]));
+    });
+    expect(screen.queryByText('ASSET-A')).not.toBeInTheDocument();
+    expect(screen.getByText(ko.app.journalList.loading.title)).toBeInTheDocument();
+
+    await settle(pending, 1, listResponse([listItem('b-1', 'ASSET-B')]));
+    expect(screen.getByText('ASSET-B')).toBeInTheDocument();
+    expect(screen.queryByText('ASSET-A')).not.toBeInTheDocument();
+  });
+
+  it('keeps a late previous-generation 401 from changing the current view or auth', async () => {
+    const { port, pending } = controlledPort();
+    const view = renderTree({ state: 'authenticated', generation: 1 }, port);
+    await waitFor(() => expect(pending).toHaveLength(1));
+
+    view.rerender(
+      <Tree locale="ko" auth={{ state: 'authenticated', generation: 2 }} port={port} />,
+    );
+    await waitFor(() => expect(pending).toHaveLength(2));
+
+    await act(async () => {
+      pending[0].resolve(unauthorized());
+    });
+    expect(screen.queryByText(ko.app.journalList.signInRequired.title)).not.toBeInTheDocument();
+    expect(screen.getByText(ko.app.journalList.loading.title)).toBeInTheDocument();
+
+    await settle(pending, 1, listResponse([listItem('b-1', 'ASSET-B')]));
+    expect(screen.getByText('ASSET-B')).toBeInTheDocument();
+  });
+
+  it('handles login, logout and re-login without carrying records across accounts', async () => {
+    const { port, pending } = controlledPort();
+    const view = renderTree({ state: 'authenticated', generation: 1 }, port);
+    await settle(pending, 0, listResponse([listItem('a-1', 'ASSET-A')]));
+    expect(screen.getByText('ASSET-A')).toBeInTheDocument();
+
+    view.rerender(<Tree locale="ko" auth={GUEST} port={port} />);
+    expect(screen.queryByText('ASSET-A')).not.toBeInTheDocument();
+    expect(screen.getByText(ko.app.home.examples.items.etf)).toBeInTheDocument();
+
+    view.rerender(
+      <Tree locale="ko" auth={{ state: 'authenticated', generation: 3 }} port={port} />,
+    );
+    await waitFor(() => expect(pending).toHaveLength(2));
+    await settle(pending, 1, listResponse([listItem('b-1', 'ASSET-B')]));
+    expect(screen.getByText('ASSET-B')).toBeInTheDocument();
+    expect(screen.queryByText('ASSET-A')).not.toBeInTheDocument();
+  });
+
+  it('shows auth-required without examples when the session expires mid-view', async () => {
+    const { port, pending } = controlledPort();
+    const view = renderTree({ state: 'authenticated', generation: 1 }, port);
+    await waitFor(() => expect(pending).toHaveLength(1));
+
+    // 실제 흐름: 401 응답 처리 중 세션이 무효화되어 guest로 바뀐 뒤 401 결과가 도착한다.
+    view.rerender(<Tree locale="ko" auth={GUEST} port={port} />);
+    await act(async () => {
+      pending[0].resolve(unauthorized());
+    });
+
+    expect(screen.getByText(ko.app.journalList.signInRequired.title)).toBeInTheDocument();
+    expect(screen.queryByText(ko.app.home.examples.items.etf)).not.toBeInTheDocument();
+    expect(screen.queryByText('ASSET-A')).not.toBeInTheDocument();
+  });
+
+  it('keeps the question flow unchanged for logged-in users', async () => {
+    const { port, pending } = controlledPort();
+    renderTree({ state: 'authenticated', generation: 1 }, port);
+    await settle(pending, 0, listResponse([]));
+
+    const question = screen.getByRole('textbox', { name: ko.app.home.question.label });
+    fireEvent.change(question, { target: { value: '실적을 확인하고 싶어요' } });
+    fireEvent.keyDown(question, { key: 'Enter', ctrlKey: true });
+
+    expect(screen.getByTestId('location').textContent).toMatch(/^\/app\/ask\?ref=/);
+    expect(screen.getByTestId('location-state')).toHaveTextContent('loading');
   });
 });
