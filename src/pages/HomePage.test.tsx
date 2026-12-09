@@ -555,6 +555,48 @@ describe('HomePage / recent records by auth state (RPL-455)', () => {
     expect(screen.queryByText('ASSET-A')).not.toBeInTheDocument();
   });
 
+  it.each(['Enter', ' '])(
+    'authenticated 0-record CTA is a native button and focuses the question input on %j (RPL-455 keyboard)',
+    async (key) => {
+      const { port, pending } = controlledPort();
+      renderTree({ state: 'authenticated', generation: 1 }, port);
+      await settle(pending, 0, listResponse([]));
+
+      const cta = screen.getByRole('button', { name: ko.app.home.empty.action });
+      expect(cta.tagName).toBe('BUTTON');
+      expect(cta).toHaveAttribute('type', 'button');
+      cta.focus();
+      expect(cta).toHaveFocus();
+      // jsdom은 keydown으로 native button의 click을 합성하지 않는다. 브라우저가 Enter/Space에서 내는 click을 함께 발생시켜 활성화를 모사한다.
+      fireEvent.keyDown(cta, { key });
+      fireEvent.click(cta);
+
+      const question = screen.getByRole('textbox', { name: ko.app.home.question.label });
+      expect(question).toHaveFocus();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    },
+  );
+
+  it.each(['Enter', ' '])(
+    'guest empty-example CTA is a native button and focuses the question input on %j (RPL-455 keyboard)',
+    (key) => {
+      const savedEntries = [...JOURNAL_ENTRIES];
+      JOURNAL_ENTRIES.length = 0;
+      try {
+        renderTree(GUEST);
+        const cta = screen.getByRole('button', { name: ko.app.home.empty.action });
+        expect(cta.tagName).toBe('BUTTON');
+        cta.focus();
+        fireEvent.keyDown(cta, { key });
+        fireEvent.click(cta);
+
+        expect(screen.getByRole('textbox', { name: ko.app.home.question.label })).toHaveFocus();
+      } finally {
+        JOURNAL_ENTRIES.push(...savedEntries);
+      }
+    },
+  );
+
   it('keeps the question flow unchanged for logged-in users', async () => {
     const { port, pending } = controlledPort();
     renderTree({ state: 'authenticated', generation: 1 }, port);
