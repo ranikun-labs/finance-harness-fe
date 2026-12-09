@@ -804,6 +804,48 @@ describe('AppRouter DEV acceptance wiring', () => {
   });
 });
 
+describe('AppRouter Home recent records on the real reference-auth path (RPL-455)', () => {
+  it('shows auth-required (not examples) when the session expires on the Home list call', async () => {
+    const fetchMock = vi.fn<FinanceReferenceFetch>(async (input) => {
+      if (String(input) === '/api/v1/auth/finance-reference/login') {
+        return new Response(
+          JSON.stringify({
+            status: 200,
+            message: 'ok',
+            data: {
+              accessToken: 'fixture-access-token',
+              tokenType: 'Bearer',
+              expiresAt: new Date(Date.now() + 120_000).toISOString(),
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response(JSON.stringify({ status: 401, message: 'unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+    render(
+      <MemoryRouter initialEntries={[AUTH_ROUTE_PATHS.entry]}>
+        <AppRouter financeReferenceAuthEnabled financeReferenceFetchImpl={fetchMock} />
+      </MemoryRouter>,
+    );
+
+    fireEvent.change(await screen.findByLabelText(ko.auth.entry.referenceUserId), {
+      target: { value: 'synthetic-account-a@example.test' },
+    });
+    fireEvent.change(await screen.findByLabelText(ko.auth.entry.referencePassword), {
+      target: { value: 'public-fixture-password' },
+    });
+    fireEvent.click(screen.getByTestId('finance-reference-login'));
+
+    expect(await screen.findByText(ko.app.journalList.signInRequired.title)).toBeInTheDocument();
+    expect(screen.queryByText(ko.app.home.recentRecords.sampleNotice)).not.toBeInTheDocument();
+    expect(screen.queryByText(ko.app.home.examples.items.etf)).toBeInTheDocument();
+  });
+});
+
 describe('AppRouter DEV Journal create switch on the reference-auth path', () => {
   function renderNewJournalWithFlag(createEnabled: boolean) {
     const fetchMock = vi.fn<FinanceReferenceFetch>(async (input) => {

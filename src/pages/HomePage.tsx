@@ -192,19 +192,26 @@ export function HomePage() {
   const [question, setQuestion] = useState(locationState?.prefill ?? '');
   const [hasValidationError, setHasValidationError] = useState(false);
   const [expiredGeneration, setExpiredGeneration] = useState<number | null>(null);
-  const renderedGenerationRef = useRef<number | undefined>(undefined);
+  // 마지막으로 로그인 상태로 커밋된 인증 세대. guest 커밋으로 지우지 않는다.
+  // 실제 구성에서는 401 결과가 돌아오기 전에 guest 커밋이 먼저 일어날 수 있어(세션 무효화가 401 처리 중 동기 발행됨),
+  // 커밋 시점 기준으로 지우면 실제 세션 만료가 예시 기록으로 떨어진다.
+  const lastAuthenticatedGenerationRef = useRef<number | undefined>(undefined);
   const questionRef = useRef<HTMLTextAreaElement>(null);
   const guestExamples = [...JOURNAL_ENTRIES]
     .sort((left, right) => right.recordedAt.localeCompare(left.recordedAt))
     .slice(0, RECENT_RECORD_LIMIT);
 
-  // 마지막으로 커밋된 인증 세대를 기억한다. 로그인 상태로 커밋되지 않은 세대의 401은 세션 만료로 보지 않는다.
   useEffect(() => {
-    renderedGenerationRef.current = authState === 'authenticated' ? generation : undefined;
-  });
+    if (authState === 'authenticated' && generation !== undefined) {
+      lastAuthenticatedGenerationRef.current = generation;
+    }
+  }, [authState, generation]);
 
+  // 401은 fetch 계층에서 같은 epoch일 때만 status 결과로 돌아온다(불일치는 stale_attempt, status 없음).
+  // 따라서 "마지막으로 인증됐던 세대"의 401이면 세션 만료로 본다.
+  // 알려진 한계: 주입된 port가 명시 로그아웃 뒤 늦게 돌려준 이전 세대 401도 같은 모양이라 인증 필요 상태가 보일 수 있다.
   const handleAuthExpired = useCallback((expiredFor: number | undefined) => {
-    if (expiredFor !== undefined && renderedGenerationRef.current === expiredFor) {
+    if (expiredFor !== undefined && lastAuthenticatedGenerationRef.current === expiredFor) {
       setExpiredGeneration(expiredFor);
     }
   }, []);
