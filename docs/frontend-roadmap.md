@@ -23,9 +23,12 @@
 - **해결:** UX-5가 Preview Isolation, 정확히 500자 `openQuestion` 경계,
   `openQuestions = []` 검증의 기존 technical carryover 3건을 모두 해결했으며,
   technical carryover remaining은 0이다.
+- **부분 개인화(RPL-455):** 로그인 홈의 최근 기록 2건(본인 Journal, 인증 세대별 격리)만
+  구현했다. 전체 Home Dashboard는 아직 하지 않는다. 정본은 finance-harness-docs
+  `service-policy/finance-ux-delta-auth-journal-handoff.md` 6A절.
 - **아직 안 함:** real Shared Identity integration, actual OAuth execution/callback,
   token/cookie/session transport, final Shared Gateway publication, Decision Context
-  persistence, Backend production integration, Production Create activation, 결제·개인화·
+  persistence, Backend production integration, Production Create activation, 결제·개인화(전체)·
   실시간 데이터, 네이티브 프로젝트
 - **다음 행동:** STEP 13~15를 자동 시작하지 않는다. 공식 Capacitor `appId`, STEP 11
   Production integration, Shared Platform/external runtime의 실제 dependency readiness를
