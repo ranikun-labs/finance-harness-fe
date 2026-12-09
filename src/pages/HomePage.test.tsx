@@ -610,3 +610,63 @@ describe('HomePage / recent records by auth state (RPL-455)', () => {
     expect(screen.getByTestId('location-state')).toHaveTextContent('loading');
   });
 });
+
+describe('HomePage / recent records decoration (RPL-445)', () => {
+  it('shows exactly one aria-hidden decoration in the logged-in empty state', async () => {
+    const { port, pending } = controlledPort();
+    const { container } = renderTree({ state: 'authenticated', generation: 1 }, port);
+    await settle(pending, 0, listResponse([]));
+
+    const decor = container.querySelectorAll('[data-ds-decor]');
+    expect(decor).toHaveLength(1);
+    const svg = decor[0].querySelector('svg')!;
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
+    expect(svg).toHaveAttribute('focusable', 'false');
+    expect(decor[0].closest('[data-ds-state="empty"]')).not.toBeNull();
+    expect(screen.getByText(ko.app.home.empty.title)).toBeInTheDocument();
+  });
+
+  it('shows no decoration for guest, guest-empty, loading, error, 401, or records states', async () => {
+    // 게스트 예시 기록
+    const guest = renderTree(GUEST);
+    expect(guest.container.querySelectorAll('[data-ds-decor]')).toHaveLength(0);
+    guest.unmount();
+
+    // 게스트 기록 0건(표시 전용 예시가 없는 경우)도 장식 대상이 아니다.
+    const savedEntries = [...JOURNAL_ENTRIES];
+    JOURNAL_ENTRIES.length = 0;
+    try {
+      const guestEmpty = renderTree(GUEST);
+      expect(screen.getByText(ko.app.home.empty.title)).toBeInTheDocument();
+      expect(guestEmpty.container.querySelectorAll('[data-ds-decor]')).toHaveLength(0);
+      guestEmpty.unmount();
+    } finally {
+      JOURNAL_ENTRIES.push(...savedEntries);
+    }
+
+    const loading = controlledPort();
+    const loadingTree = renderTree({ state: 'authenticated', generation: 1 }, loading.port);
+    await flush();
+    expect(loadingTree.container.querySelectorAll('[data-ds-decor]')).toHaveLength(0);
+    loadingTree.unmount();
+
+    const failed = controlledPort();
+    const failedTree = renderTree({ state: 'authenticated', generation: 1 }, failed.port);
+    await settle(failed.pending, 0, serverError());
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(failedTree.container.querySelectorAll('[data-ds-decor]')).toHaveLength(0);
+    failedTree.unmount();
+
+    const expired = controlledPort();
+    const expiredTree = renderTree({ state: 'authenticated', generation: 1 }, expired.port);
+    await settle(expired.pending, 0, unauthorized());
+    expect(screen.getByText(ko.app.journalList.signInRequired.title)).toBeInTheDocument();
+    expect(expiredTree.container.querySelectorAll('[data-ds-decor]')).toHaveLength(0);
+    expiredTree.unmount();
+
+    const withRecords = controlledPort();
+    const recordsTree = renderTree({ state: 'authenticated', generation: 1 }, withRecords.port);
+    await settle(withRecords.pending, 0, listResponse([listItem('j-1', 'ASSET-ONE')]));
+    expect(recordsTree.container.querySelectorAll('[data-ds-decor]')).toHaveLength(0);
+  });
+});
