@@ -185,7 +185,10 @@ export function HomePage() {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
-  const { state: authState, generation } = useAuthPresentation();
+  const { state: rawAuthState, generation } = useAuthPresentation();
+  // unknown은 참조 인증이 꺼진 구성에서만 나온다(켜져 있으면 세션 스냅샷이 guest로 시작한다).
+  // 개인 조회가 불가능하므로 guest 표시와 같게 둔다. 개인 기록은 authenticated일 때만 조회한다.
+  const authState = rawAuthState === 'unknown' ? 'guest' : rawAuthState;
   const locationState =
     resolveTransient<ReviewStartLocationState>(location.state) ??
     (location.state as ReviewStartLocationState | null);
@@ -350,14 +353,6 @@ export function HomePage() {
         {showAuthExpired ? (
           <Card className="min-w-0 p-0">
             <RecentAuthRequired />
-          </Card>
-        ) : null}
-
-        {authState === 'unknown' ? (
-          <Card className="min-w-0 p-5">
-            <p role="status" aria-live="polite" className="type-supporting text-text-secondary">
-              {t('app.home.recentRecords.checking')}
-            </p>
           </Card>
         ) : null}
 

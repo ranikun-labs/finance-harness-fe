@@ -461,15 +461,21 @@ describe('HomePage / recent records by auth state (RPL-455)', () => {
     ).toHaveAttribute('href', AUTH_ROUTE_PATHS.entry);
   });
 
-  it('shows a checking state while auth is unknown and makes no personal call', async () => {
+  it('shows the guest display with no personal call when auth is unknown (reference auth disabled)', async () => {
     const { port, pending } = controlledPort();
     renderTree({ state: 'unknown' }, port);
     await flush();
 
-    expect(screen.getByText(ko.app.home.recentRecords.checking)).toBeInTheDocument();
-    expect(screen.queryByText(ko.app.home.recentRecords.sampleNotice)).not.toBeInTheDocument();
     expect(port.list).not.toHaveBeenCalled();
     expect(pending).toHaveLength(0);
+    expect(screen.getByText(ko.app.home.recentRecords.sampleNotice)).toBeInTheDocument();
+    expect(screen.getByText(ko.app.home.examples.items.etf)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: ko.app.home.recentRecords.viewAll })).toHaveAttribute(
+      'href',
+      APP_ROUTE_PATHS.journalList,
+    );
+    expect(screen.queryByText(ko.app.journalList.loading.title)).not.toBeInTheDocument();
+    expect(screen.queryByText('ASSET-A')).not.toBeInTheDocument();
   });
 
   it('drops generation A records on switch and ignores a late A response for B', async () => {
