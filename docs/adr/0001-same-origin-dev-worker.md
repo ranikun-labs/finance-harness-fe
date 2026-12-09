@@ -1,6 +1,6 @@
 # Finance DEV Worker and private Gateway candidate
 
-Status: local candidate, not deployed. The Cloudflare Builds check identifies the Worker as `finance-harness-fe-dev`; its live configuration and public URL are not verified. This is DEV only.
+Status: deployed to DEV (observed 2026-12-09, RPL-455 verification). `https://finance-harness-fe-dev.ranikunlabs.workers.dev/app` returned 200 and the deployed bundle contained dev `09a5bad`. An `/api` request returned 401 about 3 minutes after waking the stopped backend. Not verified: Cloudflare Builds automatic deploy settings, the automatic deploy path on dev merge, and Builds setting values. The observed deployment does not verify the automatic deploy path. This is DEV only.
 
 The root `wrangler.toml` serves the `pnpm build:dev-acceptance` output and sends all requests through the Worker. API paths use the existing method and route allowlists, header filtering, body cap and timeout. The Worker forwards to `DEV_GATEWAY.fetch` only; there is no public-fetch fallback. Cloudflare Builds supplies `DEV_GATEWAY_SERVICE_ID` as a protected variable. The deploy wrapper validates it and writes an ignored, root-adjacent temporary Wrangler config, then removes that file. The tracked placeholder remains unchanged.
 
