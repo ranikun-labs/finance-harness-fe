@@ -161,6 +161,7 @@ export interface Messages {
         heading: string;
         sampleNotice: string;
         viewAll: string;
+        checking: string;
       };
       empty: {
         title: string;

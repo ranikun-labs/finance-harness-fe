@@ -173,6 +173,7 @@ export const en: Messages = {
         heading: 'Recent records',
         sampleNotice: 'The records below are examples, not your records.',
         viewAll: 'View all records',
+        checking: 'Checking your sign-in status',
       },
       empty: {
         title: 'No records yet',

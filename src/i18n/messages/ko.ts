@@ -168,6 +168,7 @@ export const ko: Messages = {
         heading: '최근 기록',
         sampleNotice: '아래 기록은 내 기록이 아닌 예시예요.',
         viewAll: '전체 기록 보기',
+        checking: '로그인 상태를 확인하고 있어요',
       },
       empty: {
         title: '아직 기록이 없어요',
