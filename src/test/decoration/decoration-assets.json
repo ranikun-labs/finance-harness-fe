@@ -1,0 +1,27 @@
+{
+  "_source": "design-system docs/rules/decoration.md (D1-c) 와 verification/decoration-assets.json 의 고정 사본. 직접 고치지 않는다. design-system에서 갱신된 뒤 이 파일과 decor-home-empty-stack.svg를 같은 커밋 SHA로 함께 교체한다.",
+  "source_repo": "design-system",
+  "source_commit": "7b1d7ad3cf443d9b7ccacd6515ca3a37033a7ecf",
+  "source_files": {
+    "rules": "docs/rules/decoration.md",
+    "assets": "verification/decoration-assets.json",
+    "svg": "pilots/rpl-445/round-2/decor-home-empty-stack.svg"
+  },
+  "assets": [
+    {
+      "id": "finance-home-empty-stack-v2",
+      "source": "pilots/rpl-445/round-2/decor-home-empty-stack.svg",
+      "sha256": "560d376288d6209ce76932978b6267222d8e7f7f36c6a0e6f312e49d276783be",
+      "allowed_state": "empty",
+      "product": "finance",
+      "allowed_screens": ["fin-home-empty-decor-light.html"],
+      "fingerprint": "<svg aria-hidden=\"true\" focusable=\"false\" height=\"64\" viewBox=\"0 0 96 64\" width=\"96\" {}><rect height=\"54\" rx=\"6\" width=\"40\" x=\"16\" y=\"4\" {fill:var(--color-line-border)}></rect><rect height=\"54\" rx=\"6\" width=\"40\" x=\"28\" y=\"8\" {fill:var(--color-surface-inset)}></rect><rect height=\"50\" rx=\"6\" width=\"40\" x=\"40\" y=\"12\" {fill:var(--color-surface-control)}></rect></svg>",
+      "source_origin": "내부 제작 (RPL-445)",
+      "rights": "내부 소유, 상업 사용 가능, 수정 가능 (pilots/rpl-445/round-2/README.md §5)",
+      "alt_text": "",
+      "approval": "Owner 2026-12-09 시안 보존 승인, 제품 사용 승인 대기",
+      "local_svg": "decor-home-empty-stack.svg",
+      "fe_screens": ["src/pages/HomePage.tsx"]
+    }
+  ]
+}
