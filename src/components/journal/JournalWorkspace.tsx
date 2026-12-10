@@ -75,7 +75,7 @@ export function JournalWorkspace() {
       >
         {/* 넓은 화면 2열: 상세 칸 안만 움직인다(목록 칸은 움직이지 않는다). 좁은 화면은 TabLayout이 본문 전체를 감싼다. */}
         {isTwoPane ? (
-          <RouteEnterMotion key={isDetailRoute ? 'detail' : 'empty'} kind={detailMotionKind}>
+          <RouteEnterMotion playKey={isDetailRoute ? 'detail' : 'empty'} kind={detailMotionKind}>
             {detailContent}
           </RouteEnterMotion>
         ) : (
