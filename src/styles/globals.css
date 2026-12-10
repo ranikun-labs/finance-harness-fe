@@ -318,20 +318,6 @@
 }
 
 /*
- * 감소 모드(docs/rules/motion.md §1.2): 반복 애니메이션(로딩 펄스 등)은 상한 시간 안에 한 번만 돌고
- * 끝 상태(가시 상태)에서 멈춘다. 이동은 컴포넌트에서 `motion-reduce:transition-none`으로 끈다.
- * 색 전환(transition-colors)은 그대로 둔다. 이 규칙은 unlayered라 Tailwind 유틸리티 animate-*보다 우선한다.
- */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: var(--motion-duration-short);
-    animation-iteration-count: 1;
-  }
-}
-
-/*
  * The adaptive host has a width-independent portrait contract at tablet sizes:
  * a top primary navigation and a readable single-column surface. The desktop
  * rail utilities remain the default for landscape/tablet-wide and desktop; this
