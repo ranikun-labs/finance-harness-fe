@@ -69,7 +69,7 @@ function ExampleRecordRow({ entry }: { entry: JournalEntry }) {
 
 /**
  * 최근 기록 빈 상태 장식(RPL-445, design-system pilots/rpl-445/round-2 `decor-home-empty-stack.svg` v2).
- * SVG 마크업은 원본과 글자 단위로 같아야 승인 지문(sha256 560d3762…)이 유지된다. 색은 SVG를 고치지 않고
+ * SVG의 요소·속성·값은 원본(sha256 560d3762…)과 같다. JSX로 옮겨 렌더링하므로 원본 파일과 바이트 단위로 같지는 않다. 색은 SVG를 고치지 않고
  * 래퍼의 CSS 변수 별칭으로만 FE 토큰에 잇는다. 장식과 제목 사이 40px(comfortable)는 EmptyState gap 12px를 뺀 28px를 더한다.
  */
 function RecordsEmptyDecor() {
