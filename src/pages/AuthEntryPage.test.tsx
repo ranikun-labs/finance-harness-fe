@@ -415,7 +415,7 @@ describe('AuthEntryPage DEV reference screens', () => {
     fireEvent.click(screen.getByTestId('finance-reference-signup-submit'));
 
     const done = await screen.findByTestId('finance-reference-signup-done');
-    expect(done).toHaveTextContent('가입 요청을 처리했어요. 로그인해 주세요.');
+    expect(done).toHaveTextContent('가입을 접수했어요. 로그인해 주세요.');
     expect(done.textContent ?? '').not.toMatch(/완료|끝났어요|만들었어요|생성했어요/);
   });
 

@@ -84,8 +84,8 @@ export const ko: Messages = {
       noIntent: '계속할 화면을 선택하면 원래 작업으로 돌아갈 수 있어요.',
       resumeNotice: '검토 결과를 이어서 작성할 수 있어요.',
       redirecting: '로그인 화면으로 이동하고 있어요.',
-      unavailable: '인증 연결을 기다리고 있어요.',
-      unavailableDescription: '현재 인증 연결이 준비되지 않아 다음 화면으로 이동하지 않아요.',
+      unavailable: '로그인 확인을 기다리고 있어요.',
+      unavailableDescription: '지금은 로그인을 확인할 수 없어서 다음 화면으로 이동하지 않아요.',
       testBadge: '테스트',
       referenceUserId: '이메일',
       referencePassword: '비밀번호',
@@ -102,7 +102,7 @@ export const ko: Messages = {
       goSignup: '가입하기',
       haveAccountPrompt: '이미 계정이 있으신가요?',
       goLogin: '로그인',
-      signupDone: '가입 요청을 처리했어요. 로그인해 주세요.',
+      signupDone: '가입을 접수했어요. 로그인해 주세요.',
       signupTooLong: '비밀번호가 너무 길어요.',
       signupExists: '이미 가입된 이메일이에요.',
       signupInvalid: '이메일과 비밀번호 형식을 확인해 주세요.',
@@ -328,7 +328,7 @@ export const ko: Messages = {
       title: '저널',
       loading: {
         title: '저널을 불러오는 중이에요',
-        description: '서버에서 기록 목록을 확인하고 있어요.',
+        description: '기록 목록을 확인하고 있어요.',
       },
       error: {
         title: '저널을 불러오지 못했어요',
@@ -336,13 +336,13 @@ export const ko: Messages = {
         retry: '다시 시도',
       },
       invalidRequest: {
-        title: '저널 요청을 확인해주세요',
-        description: '요청 형식이 올바르지 않아 목록을 불러올 수 없어요.',
+        title: '저널을 불러오지 못했어요',
+        description: '다시 불러와 주세요.',
         retry: '다시 시도',
       },
       invalidResult: {
-        title: '저널 응답을 확인할 수 없어요',
-        description: '서버 응답 형식이 올바르지 않아 목록을 표시할 수 없어요.',
+        title: '저널을 불러오지 못했어요',
+        description: '다시 불러와 주세요.',
         retry: '다시 시도',
       },
       filters: {
@@ -444,7 +444,7 @@ export const ko: Messages = {
         checkEntries: '입력 확인',
         validUnsaved: '입력 형식을 확인했어요. 아직 저장되지 않았어요.',
         testFlowNotice: '테스트 흐름이며 저장되지 않아요.',
-        saveFlowNotice: '기록 저장을 선택하면 기록이 서버에 저장돼요.',
+        saveFlowNotice: '기록 저장을 선택하면 기록이 실제로 저장돼요.',
         submitTest: '테스트 제출',
         submitSave: '기록 저장',
         submitting: '테스트 제출 중',
@@ -452,17 +452,17 @@ export const ko: Messages = {
         failed: '테스트 제출에 실패했어요. 입력을 확인한 뒤 다시 시도해 주세요.',
         saveFailed: '기록을 저장하지 못했어요. 입력을 확인한 뒤 다시 시도해 주세요.',
         saveUnconfirmed:
-          '기록이 저장됐는지 확인하지 못했어요. 같은 제출을 다시 시도해 주세요. 입력한 내용은 그대로 남아 있어요.',
-        invalidResult: '저장 응답을 확인할 수 없어요. 같은 제출을 다시 시도해 주세요.',
-        invalidRequest: '요청 형식이 올바르지 않아요. 입력을 수정한 뒤 다시 제출해 주세요.',
+          '기록이 저장됐는지 확인하지 못했어요. 다시 저장해 주세요. 입력한 내용은 그대로 남아 있어요.',
+        invalidResult: '기록이 저장됐는지 확인하지 못했어요. 다시 저장해 주세요.',
+        invalidRequest: '기록을 저장하지 못했어요. 입력을 확인해 주세요.',
         idempotencyConflict:
-          '제출 키가 다른 요청에 사용됐어요. 별도 기록을 만들려면 새 요청 시작을 선택해 주세요.',
-        networkError: '연결에 실패했어요. 같은 제출을 다시 시도하면 안전하게 재요청해요.',
-        newSubmissionConfirmTitle: '새 요청을 시작할까요?',
-        newSubmissionKeep: '이전 요청 유지',
-        newSubmission: '새 요청 시작',
+          '입력 내용이 이전 저장 시도와 달라서 저장하지 못했어요. 새로 시작해 주세요.',
+        networkError: '연결이 원활하지 않아요. 다시 저장해 주세요.',
+        newSubmissionConfirmTitle: '새 기록으로 시작할까요?',
+        newSubmissionKeep: '이전 유지',
+        newSubmission: '새로 시작',
         newSubmissionConfirm:
-          '이전 요청이 이미 저장됐을 수 있어요. 새 요청으로 제출하면 같은 내용의 기록이 추가로 생성될 수 있어요. 새 요청을 시작할까요?',
+          '이전 저장 결과를 확인하지 못했어요. 입력한 내용을 새 기록으로 저장해요.',
         retry: '다시 시도',
         validationSummary: '입력 내용을 확인해주세요.',
         validation: {
@@ -591,7 +591,7 @@ export const ko: Messages = {
       },
       loading: {
         title: '기록 상세를 불러오는 중이에요',
-        description: '서버에서 선택한 기록을 확인하고 있어요.',
+        description: '선택한 기록을 확인하고 있어요.',
       },
       error: {
         title: '기록 상세를 불러오지 못했어요',
@@ -599,13 +599,13 @@ export const ko: Messages = {
         retry: '다시 시도',
       },
       invalidRequest: {
-        title: '기록 요청을 확인해주세요',
-        description: '기록 식별자가 올바르지 않아 상세를 불러올 수 없어요.',
+        title: '기록 상세를 불러오지 못했어요',
+        description: '목록에서 기록을 다시 선택해 주세요.',
         retry: '다시 시도',
       },
       invalidResult: {
-        title: '기록 응답을 확인할 수 없어요',
-        description: '서버 응답 형식이 올바르지 않아 상세를 표시할 수 없어요.',
+        title: '기록 상세를 불러오지 못했어요',
+        description: '다시 불러와 주세요.',
         retry: '다시 시도',
       },
       notFound: {
