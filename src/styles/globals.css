@@ -22,6 +22,14 @@
   --control-h: 48px;
   --touch-min: 44px;
 
+  /* 움직임 시간 상한(design-system motion.duration.* v1.1.0, docs/rules/motion.md §1.1). 값은 상한이라 더 짧아도 된다.
+   * 이름은 design-system preview/tokens.css와 같게 맞춘다. */
+  --motion-duration-short: 120ms;
+  --motion-duration-medium: 200ms;
+  --motion-duration-long: 280ms;
+  /* Tailwind v4 기본 transition 시간(150ms)을 전역 1곳에서 120ms로 맞춘다. 색·눌림 전환(transition-colors 등)이 이 값을 쓴다. */
+  --default-transition-duration: 120ms;
+
   /* 중립 면 */
   --page: #f2f4f6;
   --inset: #f2f4f6;
@@ -282,7 +290,7 @@
   /*
    * 포커스 표시 계약(F3 X-01): 2px 실선 + offset 2, 색은 항상 --ring(color.focus). 글자색(currentColor)·반투명 금지.
    * 평소에도 outline-color를 --ring으로 고정한다 — 기본값(currentColor)에서 시작하면 transition-colors가 있는
-   * 요소(버튼)의 첫 포커스가 글자색(Strong은 흰색)에서 --ring으로 150ms 동안 번쩍인다.
+   * 요소(버튼)의 첫 포커스가 글자색(Strong은 흰색)에서 --ring으로 120ms 동안 번쩍인다.
    * :where로 specificity 0 — 컴포넌트가 의도적으로 덮어쓸 수 있지만 ring-ring/50·outline-none은 쓰지 않는다(focus.test.ts).
    */
   :where(a, button, input, select, textarea, summary, dialog, [tabindex]) {
@@ -306,6 +314,20 @@
   }
   :where(button:disabled, [aria-disabled='true']) {
     cursor: not-allowed;
+  }
+}
+
+/*
+ * 감소 모드(docs/rules/motion.md §1.2): 반복 애니메이션(로딩 펄스 등)은 상한 시간 안에 한 번만 돌고
+ * 끝 상태(가시 상태)에서 멈춘다. 이동은 컴포넌트에서 `motion-reduce:transition-none`으로 끈다.
+ * 색 전환(transition-colors)은 그대로 둔다. 이 규칙은 unlayered라 Tailwind 유틸리티 animate-*보다 우선한다.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: var(--motion-duration-short);
+    animation-iteration-count: 1;
   }
 }
 
