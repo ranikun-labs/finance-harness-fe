@@ -20,7 +20,7 @@ import { useTranslation } from '@/i18n/I18nContext';
 import { cn } from '@/lib/utils';
 import { resolveTransient, safeReviewReturn, transientState } from '@/lib/transientNavigation';
 
-type AuthPhase = 'idle' | 'loading' | 'failure' | 'unavailable';
+type AuthPhase = 'idle' | 'loading' | 'failure' | 'unavailable' | 'loginUnavailable';
 type SignupPhase = 'idle' | 'loading' | 'exists' | 'invalid' | 'tooLong' | 'unavailable';
 /** DEV reference screens. Omitted means the provider-neutral entry (driver CTA). */
 export type AuthScreen = 'login' | 'signup';
@@ -236,18 +236,26 @@ export function AuthEntryPage({
     loginControllerRef.current = controller;
     setPhase('loading');
 
+    // 서버 일시 중단(503)·요청 과다(429)는 입력 문제가 아니므로 이메일을 지우지 않고 다시 시도하게 한다.
+    let keepUserId = false;
     void financeReferenceAuth
       .login(credentials, controller.signal)
       .then(() => {
         if (attempt !== attemptRef.current) return;
         navigate(targetRoute, { replace: true, state: transientState(destinationState(intent)) });
       })
-      .catch(() => {
-        if (attempt === attemptRef.current && !controller.signal.aborted) setPhase('failure');
+      .catch((error: unknown) => {
+        if (attempt !== attemptRef.current || controller.signal.aborted) return;
+        if (error instanceof FinanceReferenceAuthError && error.code === 'unavailable') {
+          keepUserId = true;
+          setPhase('loginUnavailable');
+          return;
+        }
+        setPhase('failure');
       })
       .finally(() => {
         if (passwordInputRef.current) passwordInputRef.current.value = '';
-        if (!controller.signal.aborted) setUserId('');
+        if (!controller.signal.aborted && !keepUserId) setUserId('');
       });
   }
 
@@ -481,6 +489,16 @@ export function AuthEntryPage({
               data-testid="finance-reference-signup-done"
             >
               {t('auth.entry.signupDone')}
+            </p>
+          )}
+
+          {phase === 'loginUnavailable' && (
+            <p
+              role="alert"
+              data-testid="finance-reference-login-unavailable"
+              className="border-destructive/30 bg-destructive/5 text-destructive rounded-xl border p-4 text-sm font-semibold"
+            >
+              {t('auth.entry.loginUnavailable')}
             </p>
           )}
 

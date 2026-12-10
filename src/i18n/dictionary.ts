@@ -81,6 +81,7 @@ export interface Messages {
       loading: string;
       failure: string;
       failureDescription: string;
+      loginUnavailable: string;
       directFailureDescription: string;
       retry: string;
       noIntent: string;

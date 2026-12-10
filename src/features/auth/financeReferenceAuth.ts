@@ -104,7 +104,7 @@ export class FinanceReferenceLoginPort {
 
     if (response.status === 400) throw new FinanceReferenceAuthError('invalid_request');
     if (response.status === 401) throw new FinanceReferenceAuthError('unauthorized');
-    if (response.status === 404 || response.status >= 500) {
+    if (response.status === 404 || response.status === 429 || response.status >= 500) {
       throw new FinanceReferenceAuthError('unavailable');
     }
     if (response.status !== 200) throw new FinanceReferenceAuthError('invalid_response');

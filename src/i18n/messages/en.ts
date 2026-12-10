@@ -76,6 +76,7 @@ export const en: Messages = {
       loading: 'Checking your sign-in request',
       failure: 'We could not sign you in',
       failureDescription: 'Try again, or return to the review result without losing its context.',
+      loginUnavailable: 'Sign-in is unavailable right now. Try again in a moment.',
       directFailureDescription: 'Try again, or return to the previous screen.',
       retry: 'Try again',
       noIntent: 'Choose where to continue so the original task can be resumed.',

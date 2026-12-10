@@ -65,6 +65,21 @@ describe('Finance reference auth', () => {
     });
   });
 
+  it.each([
+    [429, 'unavailable'],
+    [503, 'unavailable'],
+    [401, 'unauthorized'],
+  ] as const)('maps login HTTP %i to %s', async (status, code) => {
+    const fetchMock = vi
+      .fn<FinanceReferenceFetch>()
+      .mockResolvedValue(new Response('', { status }));
+    const port = new FinanceReferenceLoginPort(fetchMock);
+
+    await expect(port.login({ userId: 'u@example.test', password: 'pw' })).rejects.toMatchObject({
+      code,
+    });
+  });
+
   it('rejects passwords over the contract byte limit before sending credentials', async () => {
     const fetchMock = vi.fn<FinanceReferenceFetch>();
     const port = new FinanceReferenceLoginPort(fetchMock);

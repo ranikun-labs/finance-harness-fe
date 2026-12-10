@@ -513,4 +513,39 @@ describe('AuthEntryPage DEV reference screens', () => {
       ),
     );
   });
+
+  async function submitLoginFailure(
+    code: ConstructorParameters<typeof FinanceReferenceAuthError>[0],
+  ) {
+    const login = vi.fn().mockRejectedValue(new FinanceReferenceAuthError(code));
+    renderReference('login', { login });
+    const email = screen.getByLabelText(ko.auth.entry.referenceUserId);
+    fireEvent.change(email, { target: { value: 'user@example.test' } });
+    fireEvent.change(screen.getByLabelText(ko.auth.entry.referencePassword), {
+      target: { value: 'devpass2026' },
+    });
+    fireEvent.click(screen.getByTestId('finance-reference-login'));
+    await waitFor(() => expect(login).toHaveBeenCalledTimes(1));
+    return email;
+  }
+
+  it('shows the dedicated sign-in unavailable copy and keeps the email on 503', async () => {
+    const email = await submitLoginFailure('unavailable');
+    await waitFor(() =>
+      expect(screen.getByTestId('finance-reference-login-unavailable')).toHaveTextContent(
+        ko.auth.entry.loginUnavailable,
+      ),
+    );
+    expect(screen.queryByText(ko.auth.entry.failure)).not.toBeInTheDocument();
+    expect(email).toHaveValue('user@example.test');
+    expect(screen.getByLabelText(ko.auth.entry.referencePassword)).toHaveValue('');
+    expect(screen.getByTestId('finance-reference-login')).toBeEnabled();
+  });
+
+  it('keeps the generic failure copy for 401 and clears the email', async () => {
+    const email = await submitLoginFailure('unauthorized');
+    await waitFor(() => expect(screen.getByText(ko.auth.entry.failure)).toBeInTheDocument());
+    expect(screen.queryByText(ko.auth.entry.loginUnavailable)).not.toBeInTheDocument();
+    await waitFor(() => expect(email).toHaveValue(''));
+  });
 });
