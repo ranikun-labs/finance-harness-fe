@@ -70,10 +70,10 @@ async function signup(page: Page, email: string) {
   await form.locator('input[type="email"]').fill(email);
   await form.locator('input[type="password"]').fill(PASSWORD);
   await page.getByTestId('finance-reference-signup-submit').click();
-  // 가입 성공은 로그인 화면으로 이동하며 중립 요청 문구를 보여준다(로그인 상태가 되지는 않는다).
+  // 가입 성공은 로그인 화면으로 이동하며 중립 접수 문구를 보여준다(로그인 상태가 되지는 않는다).
   await expect(page).toHaveURL(/\/auth\/login$/);
   await expect(page.getByTestId('finance-reference-signup-done')).toContainText(
-    '가입 요청을 처리했어요',
+    '가입을 접수했어요',
   );
 }
 
