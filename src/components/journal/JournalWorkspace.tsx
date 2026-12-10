@@ -1,9 +1,13 @@
 import { useCallback, useMemo, useState } from 'react';
 import { matchPath, Outlet, useLocation } from 'react-router';
 
+import { RouteEnterMotion } from '@/components/layout/RouteEnterMotion';
+import { useRouteEnterKind } from '@/components/layout/routeEnterKind';
 import { useWideScrollSurfaceRef } from '@/components/layout/scrollSurface';
+import { WIDE_JOURNAL_MEDIA_QUERY } from '@/constants/layout';
 import { APP_ROUTE_PATHS, getAppJournalRouteKind } from '@/constants/routes';
 import { useTranslation } from '@/i18n/I18nContext';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 import { cn } from '@/lib/utils';
 import { JournalListPage } from '@/pages/JournalListPage';
 
@@ -28,6 +32,20 @@ export function JournalWorkspace() {
     ? matchPath({ path: APP_ROUTE_PATHS.journalDetail, end: true }, pathname)
     : null;
   const selectedId = detailMatch?.params.id;
+  const isTwoPane = useMediaQuery(WIDE_JOURNAL_MEDIA_QUERY);
+  const detailMotionKind = useRouteEnterKind(pathname);
+  const detailContent = isDetailRoute ? (
+    <Outlet />
+  ) : hasSelectableRecords ? (
+    <div className="flex min-h-full flex-col items-center justify-center gap-3 p-8 text-center">
+      <h2 className="type-section-title text-foreground">
+        {t('app.journalWorkspace.detailPrompt.heading')}
+      </h2>
+      <p className="type-supporting text-text-secondary max-w-sm break-keep">
+        {t('app.journalWorkspace.detailPrompt.description')}
+      </p>
+    </div>
+  ) : null;
 
   return (
     <div
@@ -55,18 +73,14 @@ export function JournalWorkspace() {
         className="journal-workspace-detail-pane min-w-0"
         aria-label={t('app.journalWorkspace.detailPaneLabel')}
       >
-        {isDetailRoute ? (
-          <Outlet />
-        ) : hasSelectableRecords ? (
-          <div className="flex min-h-full flex-col items-center justify-center gap-3 p-8 text-center">
-            <h2 className="type-section-title text-foreground">
-              {t('app.journalWorkspace.detailPrompt.heading')}
-            </h2>
-            <p className="type-supporting text-text-secondary max-w-sm break-keep">
-              {t('app.journalWorkspace.detailPrompt.description')}
-            </p>
-          </div>
-        ) : null}
+        {/* 넓은 화면 2열: 상세 칸 안만 움직인다(목록 칸은 움직이지 않는다). 좁은 화면은 TabLayout이 본문 전체를 감싼다. */}
+        {isTwoPane ? (
+          <RouteEnterMotion key={isDetailRoute ? 'detail' : 'empty'} kind={detailMotionKind}>
+            {detailContent}
+          </RouteEnterMotion>
+        ) : (
+          detailContent
+        )}
       </section>
     </div>
   );

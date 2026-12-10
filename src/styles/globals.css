@@ -514,3 +514,53 @@
     border-right: 1px solid var(--border);
   }
 }
+
+/* 화면 전환(RouteEnterMotion, design-system motion.md §1.10 M1·M2). 들어오는 화면만 움직이고 transform·opacity만 쓴다.
+   8px는 §1.3 이동 상한이며 새 토큰을 만들지 않는다. 시간은 motion 토큰을 쓴다(--default-transition-duration은 건드리지 않는다).
+   backwards fill이라 끝난 뒤 transform이 남지 않는다(fixed 자식의 기준 보호). */
+@keyframes route-enter-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes route-enter-forward {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes route-enter-back {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.route-enter-tab {
+  animation: route-enter-fade var(--motion-duration-medium) ease-out backwards;
+}
+
+.route-enter-forward {
+  animation: route-enter-forward var(--motion-duration-medium) ease-out backwards;
+}
+
+.route-enter-back {
+  animation: route-enter-back var(--motion-duration-short) ease-in backwards;
+}
+
+.route-enter-reduced {
+  animation: route-enter-fade var(--motion-duration-short) ease-out backwards;
+}

@@ -18,6 +18,8 @@ import {
   TOP_NAV_MEDIA_QUERY,
   WIDE_JOURNAL_MEDIA_QUERY,
 } from '@/constants/layout';
+import { RouteEnterMotion } from '@/components/layout/RouteEnterMotion';
+import { routeEnterGroupOf, useRouteEnterKind } from '@/components/layout/routeEnterKind';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { cn } from '@/lib/utils';
 
@@ -51,6 +53,10 @@ export function TabLayout({ journalReadPort }: { journalReadPort?: JournalReadPo
   const isJournalWorkspace = journalRouteKind === 'list' || journalRouteKind === 'detail';
   const isRetrospectiveWorkspace = journalRouteKind === 'review';
   const isWideJournalViewport = useMediaQuery(WIDE_JOURNAL_MEDIA_QUERY);
+  // 넓은 화면의 목록·상세 2열은 JournalWorkspace가 상세 칸만 움직인다. 여기서 전체를 움직이면 목록 칸도 움직이므로 끈다.
+  const journalTwoPane = isWideJournalViewport && isJournalWorkspace;
+  const routeEnterKind = useRouteEnterKind(pathname);
+  const routeEnterGroup = journalTwoPane ? 'journal-two-pane' : routeEnterGroupOf(pathname);
   const mainOwnsScroll = !(
     isWideJournalViewport &&
     (isJournalWorkspace || isRetrospectiveWorkspace)
@@ -101,20 +107,22 @@ export function TabLayout({ journalReadPort }: { journalReadPort?: JournalReadPo
             )}
             data-testid="adaptive-content-host"
           >
-            {isJournalWorkspace ? (
-              <AuthRequiredSurface
-                fallbackCancelTarget={APP_ROUTE_PATHS.appHome}
-                fallbackCancelLabel="auth.entry.cancelReviewStart"
-              >
+            <RouteEnterMotion key={routeEnterGroup} kind={journalTwoPane ? 'none' : routeEnterKind}>
+              {isJournalWorkspace ? (
+                <AuthRequiredSurface
+                  fallbackCancelTarget={APP_ROUTE_PATHS.appHome}
+                  fallbackCancelLabel="auth.entry.cancelReviewStart"
+                >
+                  <Suspense fallback={<LazyLoadingFallback />}>
+                    <LazyJournalWorkspace />
+                  </Suspense>
+                </AuthRequiredSurface>
+              ) : (
                 <Suspense fallback={<LazyLoadingFallback />}>
-                  <LazyJournalWorkspace />
+                  <Outlet />
                 </Suspense>
-              </AuthRequiredSurface>
-            ) : (
-              <Suspense fallback={<LazyLoadingFallback />}>
-                <Outlet />
-              </Suspense>
-            )}
+              )}
+            </RouteEnterMotion>
           </PageContainer>
         </main>
         {!navHost && !navFirst && <BottomNavigation focusMemory={navFocusMemory} />}
