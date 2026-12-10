@@ -98,7 +98,7 @@ export function DecisionContextCapturePanel({
           >
             <span
               className={cn(
-                'size-4 rounded-full bg-white shadow-sm transition-transform',
+                'size-4 rounded-full bg-white shadow-sm transition-transform motion-reduce:transition-none',
                 enabled && 'translate-x-5',
               )}
             />
