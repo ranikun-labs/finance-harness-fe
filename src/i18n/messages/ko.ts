@@ -337,7 +337,7 @@ export const ko: Messages = {
       },
       invalidRequest: {
         title: '저널을 불러오지 못했어요',
-        description: '다시 불러와 주세요.',
+        description: '필터를 초기화하거나 화면을 다시 열어 주세요.',
         retry: '다시 시도',
       },
       invalidResult: {
@@ -452,17 +452,17 @@ export const ko: Messages = {
         failed: '테스트 제출에 실패했어요. 입력을 확인한 뒤 다시 시도해 주세요.',
         saveFailed: '기록을 저장하지 못했어요. 입력을 확인한 뒤 다시 시도해 주세요.',
         saveUnconfirmed:
-          '기록이 저장됐는지 확인하지 못했어요. 다시 저장해 주세요. 입력한 내용은 그대로 남아 있어요.',
-        invalidResult: '기록이 저장됐는지 확인하지 못했어요. 다시 저장해 주세요.',
+          '기록이 저장됐는지 확인하지 못했어요. 입력을 바꾸지 말고 다시 저장해 주세요. 입력한 내용은 그대로 남아 있어요.',
+        invalidResult:
+          '기록이 저장됐는지 확인하지 못했어요. 입력을 바꾸지 말고 다시 저장해 주세요.',
         invalidRequest: '기록을 저장하지 못했어요. 입력을 확인해 주세요.',
-        idempotencyConflict:
-          '입력 내용이 이전 저장 시도와 달라서 저장하지 못했어요. 새로 시작해 주세요.',
-        networkError: '연결이 원활하지 않아요. 다시 저장해 주세요.',
-        newSubmissionConfirmTitle: '새 기록으로 시작할까요?',
+        idempotencyConflict: '이전 저장 시도와 충돌해 저장하지 못했어요. 새로 시작해 주세요.',
+        networkError: '연결이 원활하지 않아요. 입력을 바꾸지 말고 다시 저장해 주세요.',
+        newSubmissionConfirmTitle: '새로 시작할까요?',
         newSubmissionKeep: '이전 유지',
         newSubmission: '새로 시작',
         newSubmissionConfirm:
-          '이전 저장 결과를 확인하지 못했어요. 입력한 내용을 새 기록으로 저장해요.',
+          '이전 기록이 이미 저장됐을 수 있어요. 새로 시작해 저장하면 같은 내용의 기록이 하나 더 생길 수 있어요. 새로 시작할까요?',
         retry: '다시 시도',
         validationSummary: '입력 내용을 확인해주세요.',
         validation: {
