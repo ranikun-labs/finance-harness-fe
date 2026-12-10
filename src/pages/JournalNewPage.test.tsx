@@ -272,6 +272,14 @@ describe('JournalNewPage', () => {
     fireEvent.click(
       within(confirm).getByRole('button', { name: ko.app.journalNew.form.newSubmission }),
     );
+    // 저장 요청은 마이크로태스크에서 보내질 수 있으므로, 확인 처리 후 대기열을 비운 뒤에 센다.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    // 확인이 실제로 처리됐음을 먼저 확인해, 아무 일도 일어나지 않은 상태가 통과하지 않게 한다.
+    expect(
+      screen.queryByRole('dialog', { name: ko.app.journalNew.form.newSubmissionConfirmTitle }),
+    ).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
