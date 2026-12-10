@@ -26,6 +26,10 @@
   --page: #f2f4f6;
   --inset: #f2f4f6;
   --control: #e9ecef;
+  /* 장식 전용 시트 3장(뒤·중간·앞). 출처: design-system 56a58be color.decor.sheet.* (decoration.md §3). 컨트롤·테두리·텍스트에 쓰지 않는다. */
+  --decor-sheet-back: #d1d6db;
+  --decor-sheet-mid: #f2f4f6;
+  --decor-sheet-front: #e9ecef;
   --scrim: rgb(15 17 20 / 0.52);
   --overlay-shadow: 0 8px 28px rgb(15 17 20 / 0.16);
 
@@ -92,6 +96,10 @@
   --page: #0f1114;
   --inset: #22262b;
   --control: #2a2f35;
+  /* 장식 전용 시트 3장. 출처: design-system 56a58be color.decor.sheet.* (decoration.md §3). */
+  --decor-sheet-back: #2a2f35;
+  --decor-sheet-mid: #3a4048;
+  --decor-sheet-front: #48505a;
   --scrim: rgb(15 17 20 / 0.52);
   --overlay-shadow: 0 8px 28px rgb(0 0 0 / 0.5);
 
