@@ -252,6 +252,24 @@ describe('JournalNewPage', () => {
     expect(journals.size).toBe(2);
   });
 
+  it('warns in the new-submission dialog that confirming can create one more identical record', async () => {
+    const { port } = ambiguousHttpPort('network');
+    renderPage(buildAppJournalNewPath('investment'), 'ko', port);
+    fillInvestmentForm();
+    fireEvent.click(screen.getByRole('button', { name: '테스트 제출' }));
+    await screen.findByRole('alert');
+    fireEvent.change(screen.getByLabelText('왜 그렇게 판단했나요?'), {
+      target: { value: '근거를 적는다.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: ko.app.journalNew.form.newSubmission }));
+    const confirm = screen.getByRole('dialog', {
+      name: ko.app.journalNew.form.newSubmissionConfirmTitle,
+    });
+    expect(confirm).toHaveAccessibleDescription(
+      '이전 기록이 이미 저장됐을 수 있어요. 새로 시작해 저장하면 같은 내용의 기록이 하나 더 생길 수 있어요. 새로 시작할까요?',
+    );
+  });
+
   it('only creates an additional identical Journal after confirming a new submission', async () => {
     const { port, journals, fetchMock } = ambiguousHttpPort('network');
     renderPage(buildAppJournalNewPath('investment'), 'ko', port);
