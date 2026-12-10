@@ -397,7 +397,8 @@
    * overflow-y:auto가 발동하지 않고, main(overflow:hidden)이 긴 상세를 잘라낸다. 높이를 main에 고정한다. */
   .journal-workspace {
     display: grid;
-    grid-template-columns: minmax(300px, 0.38fr) minmax(0, 1fr);
+    /* 목록 열 기본 360px 고정. fr 비율은 넓은 화면(1280·1360)에서 목록 열이 상세 열보다 커지는 원인이었다(RPL-375). */
+    grid-template-columns: 360px minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     height: 100%;
     min-height: 0;
