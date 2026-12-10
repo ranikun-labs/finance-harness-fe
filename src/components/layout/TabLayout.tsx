@@ -107,7 +107,10 @@ export function TabLayout({ journalReadPort }: { journalReadPort?: JournalReadPo
             )}
             data-testid="adaptive-content-host"
           >
-            <RouteEnterMotion key={routeEnterGroup} kind={journalTwoPane ? 'none' : routeEnterKind}>
+            <RouteEnterMotion
+              playKey={routeEnterGroup}
+              kind={journalTwoPane ? 'none' : routeEnterKind}
+            >
               {isJournalWorkspace ? (
                 <AuthRequiredSurface
                   fallbackCancelTarget={APP_ROUTE_PATHS.appHome}
