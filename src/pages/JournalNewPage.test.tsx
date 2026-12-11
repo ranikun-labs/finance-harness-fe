@@ -154,6 +154,14 @@ function deferredResult() {
 }
 
 // Model the BE key/payload replay contract and lose the first response AFTER commit.
+function failingHttpPort(respond: () => Response) {
+  const fetchMock = vi.fn<JournalFetch>(async () => respond());
+  return {
+    fetchMock,
+    port: new HttpJournalCreatePort({ fetchImpl: fetchMock, timeZone: 'Asia/Seoul' }),
+  };
+}
+
 function ambiguousHttpPort(failure: 'network' | 'timeout' | 'invalid_result' | 'server_error') {
   const journals = new Map<string, { body: string; journalId: string }>();
   const fetchMock = vi.fn<JournalFetch>(async (_input, init) => {
@@ -258,9 +266,6 @@ describe('JournalNewPage', () => {
     fillInvestmentForm();
     fireEvent.click(screen.getByRole('button', { name: '테스트 제출' }));
     await screen.findByRole('alert');
-    fireEvent.change(screen.getByLabelText('왜 그렇게 판단했나요?'), {
-      target: { value: '근거를 적는다.' },
-    });
     fireEvent.click(screen.getByRole('button', { name: ko.app.journalNew.form.newSubmission }));
     const confirm = screen.getByRole('dialog', {
       name: ko.app.journalNew.form.newSubmissionConfirmTitle,
@@ -289,9 +294,6 @@ describe('JournalNewPage', () => {
     fillInvestmentForm();
     fireEvent.click(screen.getByRole('button', { name: '테스트 제출' }));
     await screen.findByRole('alert');
-    fireEvent.change(screen.getByLabelText('왜 그렇게 판단했나요?'), {
-      target: { value: '근거를 적는다.' },
-    });
     fireEvent.click(screen.getByRole('button', { name: ko.app.journalNew.form.newSubmission }));
     const confirm = screen.getByRole('dialog', {
       name: ko.app.journalNew.form.newSubmissionConfirmTitle,
@@ -1191,7 +1193,7 @@ describe('JournalNewPage', () => {
     expect(keys[1]).not.toBe(keys[0]);
   });
 
-  it('keeps a conflicting key for retry and only rotates after explicit new submission', async () => {
+  it('keeps a conflicting key for retry, hides new submission, and rotates only for an edited payload', async () => {
     const keys: string[] = [];
     const create = vi
       .fn<JournalCreatePort['create']>()
@@ -1219,18 +1221,70 @@ describe('JournalNewPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
     await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
     expect(keys[1]).toBe(keys[0]);
-    fireEvent.click(screen.getByRole('button', { name: ko.app.journalNew.form.newSubmission }));
-    fireEvent.click(
-      within(
-        screen.getByRole('dialog', { name: ko.app.journalNew.form.newSubmissionConfirmTitle }),
-      ).getByRole('button', { name: ko.app.journalNew.form.newSubmission }),
-    );
-    expect(create).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('button', { name: ko.app.journalNew.form.newSubmission })).toBeNull();
+    fireEvent.change(screen.getByLabelText('왜 그렇게 판단했나요?'), {
+      target: { value: ' 409 이후 수정한 근거 ' },
+    });
     fireEvent.click(screen.getByRole('button', { name: '테스트 제출' }));
 
     await waitFor(() => expect(screen.getByText('detail destination:REPLACE')).toBeInTheDocument());
+    expect(create).toHaveBeenCalledTimes(3);
     expect(keys).toHaveLength(3);
     expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  describe('새로 시작은 저장 결과가 불확실한 실패에만 보인다', () => {
+    const newSubmissionButton = () =>
+      screen.queryByRole('button', { name: ko.app.journalNew.form.newSubmission });
+
+    it.each([
+      ['400', 400],
+      ['409', 409],
+      ['401', 401],
+      ['403', 403],
+    ])('hides new submission after a certain %s rejection', async (_label, status) => {
+      const { port, fetchMock } = failingHttpPort(() => new Response(null, { status }));
+      renderPage(buildAppJournalNewPath('investment'), 'ko', port);
+      fillInvestmentForm();
+      fireEvent.click(screen.getByRole('button', { name: '테스트 제출' }));
+
+      await screen.findByRole('alert');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(newSubmissionButton()).toBeNull();
+    });
+
+    it.each([
+      [
+        'network error',
+        () => {
+          throw new TypeError('Response lost');
+        },
+      ],
+      ['5xx save-unconfirmed', () => new Response(null, { status: 500 })],
+      ['unreadable 201 result', () => new Response('unreadable response', { status: 201 })],
+    ])(
+      'shows new submission and opens its confirm dialog after an uncertain %s',
+      async (_label, respond) => {
+        const { port } = failingHttpPort(respond);
+        renderPage(buildAppJournalNewPath('investment'), 'ko', port);
+        fillInvestmentForm();
+        fireEvent.click(screen.getByRole('button', { name: '테스트 제출' }));
+
+        await screen.findByRole('alert');
+        fireEvent.click(screen.getByRole('button', { name: ko.app.journalNew.form.newSubmission }));
+        const confirm = screen.getByRole('dialog', {
+          name: ko.app.journalNew.form.newSubmissionConfirmTitle,
+        });
+        expect(confirm).toHaveAccessibleDescription(ko.app.journalNew.form.newSubmissionConfirm);
+        fireEvent.click(
+          within(confirm).getByRole('button', { name: ko.app.journalNew.form.newSubmissionKeep }),
+        );
+        expect(
+          screen.queryByRole('dialog', { name: ko.app.journalNew.form.newSubmissionConfirmTitle }),
+        ).toBeNull();
+        expect(newSubmissionButton()).toBeEnabled();
+      },
+    );
   });
 
   it('shows a safe correction message for a backend 400 request rejection', async () => {
