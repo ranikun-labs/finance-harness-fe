@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   initialJournalSubmitState,
+  isSaveOutcomeUncertain,
   submitFailureCopyKey,
   journalSubmitReducer,
 } from '@/features/journal-new/model/journalSubmitState';
@@ -99,5 +100,15 @@ describe('submitFailureCopyKey', () => {
     expect(submitFailureCopyKey('network_error', 'production')).toBe(
       'app.journalNew.form.networkError',
     );
+  });
+
+  it('treats only network, 5xx-unconfirmed, and unreadable-result errors as uncertain saves', () => {
+    expect(isSaveOutcomeUncertain('network_error')).toBe(true);
+    expect(isSaveOutcomeUncertain('save_unconfirmed')).toBe(true);
+    expect(isSaveOutcomeUncertain('invalid_result')).toBe(true);
+    // 400, 409, and other 4xx rejections are certain non-saves: no new-submission action.
+    expect(isSaveOutcomeUncertain('invalid_request')).toBe(false);
+    expect(isSaveOutcomeUncertain('idempotency_conflict')).toBe(false);
+    expect(isSaveOutcomeUncertain('create_failed')).toBe(false);
   });
 });

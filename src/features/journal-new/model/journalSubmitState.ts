@@ -35,6 +35,23 @@ export function submitFailureCopyKey(
   }
 }
 
+/**
+ * 저장 결과가 불확실한 실패인지 판단한다. 네트워크 실패·5xx(커밋 후 응답 유실 가능)·읽을 수 없는 201 응답만 해당한다.
+ * 400·409·기타 4xx는 저장되지 않았다고 확정할 수 있으므로 "새로 시작" 동작을 열지 않는다.
+ */
+export function isSaveOutcomeUncertain(error: JournalCreateErrorCode): boolean {
+  switch (error) {
+    case 'network_error':
+    case 'save_unconfirmed':
+    case 'invalid_result':
+      return true;
+    case 'invalid_request':
+    case 'idempotency_conflict':
+    case 'create_failed':
+      return false;
+  }
+}
+
 export type JournalSubmitState =
   | { status: 'idle' }
   | { status: 'submitting' }

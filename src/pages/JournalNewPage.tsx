@@ -28,6 +28,7 @@ import type {
 } from '@/features/journal-new/model/journalFormTypes';
 import {
   initialJournalSubmitState,
+  isSaveOutcomeUncertain,
   journalSubmitReducer,
   submitFailureCopyKey,
 } from '@/features/journal-new/model/journalSubmitState';
@@ -100,6 +101,9 @@ export function JournalNewPage({ createPort, createMode = 'test', authAvailable 
   const [newSubmissionConfirmOpen, setNewSubmissionConfirmOpen] = useState(false);
   const [hasSubmission, setHasSubmission] = useState(false);
   const [submitState, dispatch] = useReducer(journalSubmitReducer, initialJournalSubmitState);
+  // 새로 시작은 "저장 결과가 불확실한 실패"에서만 연다. 400·409·기타 4xx는 저장되지 않았음이 확정이라 노출하지 않는다.
+  const newSubmissionAvailable =
+    hasSubmission && submitState.status === 'failed' && isSaveOutcomeUncertain(submitState.error);
   const inFlightRef = useRef(false);
   const attemptRef = useRef(0);
   // Keep every attempted payload until success or an explicit new submission.
@@ -326,7 +330,7 @@ export function JournalNewPage({ createPort, createMode = 'test', authAvailable 
     <section className="flex min-h-full flex-col">
       <LeaveGuard when={leaveGuardActive} saving={submitState.status === 'submitting'} />
       <ConfirmDialog
-        open={newSubmissionConfirmOpen}
+        open={newSubmissionConfirmOpen && newSubmissionAvailable}
         title={t('app.journalNew.form.newSubmissionConfirmTitle')}
         description={t('app.journalNew.form.newSubmissionConfirm')}
         stayLabel={t('app.journalNew.form.newSubmissionKeep')}
@@ -458,7 +462,7 @@ export function JournalNewPage({ createPort, createMode = 'test', authAvailable 
               {t(submitFailureCopyKey(submitState.error, createMode))}
             </p>
           )}
-          {hasSubmission && submitState.status !== 'submitting' && (
+          {newSubmissionAvailable && (
             <button
               type="button"
               onClick={() => setNewSubmissionConfirmOpen(true)}
