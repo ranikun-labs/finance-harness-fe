@@ -21,7 +21,7 @@ import { cn } from '@/lib/utils';
 import { resolveTransient, safeReviewReturn, transientState } from '@/lib/transientNavigation';
 
 type AuthPhase = 'idle' | 'loading' | 'failure' | 'unavailable' | 'loginUnavailable';
-type SignupPhase = 'idle' | 'loading' | 'exists' | 'invalid' | 'tooLong' | 'unavailable';
+type SignupPhase = 'idle' | 'loading' | 'rateLimited' | 'invalid' | 'tooLong' | 'unavailable';
 /** DEV reference screens. Omitted means the provider-neutral entry (driver CTA). */
 export type AuthScreen = 'login' | 'signup';
 
@@ -288,9 +288,10 @@ export function AuthEntryPage({
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         const code = error instanceof FinanceReferenceAuthError ? error.code : undefined;
+        // 202 covers new and existing IDs alike, so no branch may reveal account existence.
         setSignupPhase(
-          code === 'account_exists'
-            ? 'exists'
+          code === 'rate_limited'
+            ? 'rateLimited'
             : code === 'invalid_request'
               ? 'invalid'
               : 'unavailable',
@@ -299,7 +300,7 @@ export function AuthEntryPage({
   }
 
   const signupMessageKey: Partial<Record<SignupPhase, MessageKey>> = {
-    exists: 'auth.entry.signupExists',
+    rateLimited: 'auth.entry.signupRateLimited',
     invalid: 'auth.entry.signupInvalid',
     tooLong: 'auth.entry.signupTooLong',
     unavailable: 'auth.entry.signupUnavailable',

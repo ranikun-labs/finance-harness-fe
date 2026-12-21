@@ -104,7 +104,7 @@ export const ko: Messages = {
       goLogin: '로그인',
       signupDone: '가입을 접수했어요. 로그인해 주세요.',
       signupTooLong: '비밀번호가 너무 길어요.',
-      signupExists: '이미 가입된 이메일이에요.',
+      signupRateLimited: '요청이 많아요. 잠시 후 다시 시도해 주세요.',
       signupInvalid: '이메일과 비밀번호 형식을 확인해 주세요.',
       signupUnavailable: '지금은 계정을 만들 수 없어요. 잠시 후 다시 시도해 주세요.',
     },

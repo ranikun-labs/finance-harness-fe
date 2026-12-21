@@ -436,9 +436,10 @@ passed.
 
 - 검증 가드: 운영 Auth Entry에는 가입 진입점이 없다(`AuthEntryPage.test.tsx`의 "without a primary signup
   journey" 테스트). DEV 패널은 플래그가 켜지고 non-PROD일 때만 나타난다(`financeReferenceSignup.test.ts`).
-- 열린 항목 (공개 DEV 배포 전 검토): 중복 가입 `409 Account already exists`는 이메일 존재 여부를
-  노출한다. 플랫폼 컨트롤러 주석대로 non-DEV 노출 전에는 일반화된 응답(예: 202 + 비동기 검증)으로 바꿔야
-  하며, 그때 signup 통합 테스트 기대값도 함께 바뀐다.
+- 가입 계약 (RPL-276): 신규·기존 이메일 모두 `202`를 반환해 계정 존재 여부를 노출하지 않는다. FE는 `409`
+  분기를 두지 않고(도달하지 않음) 일반 실패로 처리하며, `429`는 "요청이 많아요" 전용 안내와 입력 유지로 처리한다.
+- 열린 항목 (공개 DEV 배포 전 검토): workers.dev 가입·로그인 edge rate limit의 실제 적용(ADR 0002 Verification)을
+  배포 계정에서 확인한다.
 - DEV 배포 계약 (same-origin edge): 브라우저는 FE 한 origin만 보며 상대 경로를 쓴다. edge는 SPA를 서빙하고
   `/api/v1/auth/finance-reference/**`와 `/api/finance/**`만 Gateway로 전달한다. 그 밖의 `/api/*`는 JSON 404이며
   `/api/*` 응답이 SPA HTML이 되는 일은 없다. 인증 응답과 API 응답은 `Cache-Control: no-store`다. hop-by-hop

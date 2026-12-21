@@ -112,6 +112,8 @@ Product 정책에 화면 모드 규칙은 없다(무언급). 구현 guard는 다
 - Finance API 기준 경로는 `VITE_FINANCE_API_BASE`로 정한다(기본 `/finance`, DEV `/api/finance`).
   same-origin 절대 경로만 허용하며 모든 빌드에 적용된다. 값이 잘못되면 `vite.config.ts`가 build를 실패시킨다.
   단일 원본은 `src/features/finance-api/financeApiBasePolicy.ts`(검증), `financeApiBase.ts`(상수)다.
-- 열린 항목: 중복 가입 409가 이메일 존재 여부를 노출한다. 공개 DEV 배포 전에 검토가 필요하다
-  (platform `FinanceReferenceSignupController`의 주석과 같은 조건). 상세는
+- 가입 응답은 신규·기존 이메일 모두 202(접수 안내)다. 중복 가입 409 계약은 쓰지 않으며, FE는 409를
+  일반 실패로 처리한다. 가입 429는 "요청이 많아요" 전용 안내를 쓰고 입력한 이메일을 유지한다.
+- 열린 항목: 공개 DEV 배포 전에 workers.dev 가입·로그인 edge rate limit의 실제 적용을 확인한다
+  ([ADR 0002](./adr/0002-finance-auth-rate-limit.md)). 상세는
   [`frontend-roadmap.md`](./frontend-roadmap.md)의 STEP 11 DEV-only acceptance slice를 본다.

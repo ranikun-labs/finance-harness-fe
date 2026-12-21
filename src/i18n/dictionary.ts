@@ -107,7 +107,7 @@ export interface Messages {
       goLogin: string;
       signupDone: string;
       signupTooLong: string;
-      signupExists: string;
+      signupRateLimited: string;
       signupInvalid: string;
       signupUnavailable: string;
     };

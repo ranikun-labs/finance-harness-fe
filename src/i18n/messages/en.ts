@@ -102,7 +102,7 @@ export const en: Messages = {
       goLogin: 'Log in',
       signupDone: 'Signup request processed. Please sign in.',
       signupTooLong: 'The password is too long.',
-      signupExists: 'An account with this email already exists.',
+      signupRateLimited: 'Too many requests. Try again in a moment.',
       signupInvalid: 'Check the email and password format.',
       signupUnavailable: 'Accounts cannot be created right now. Try again later.',
     },
