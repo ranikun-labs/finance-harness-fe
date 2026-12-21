@@ -461,8 +461,8 @@ describe('AuthEntryPage DEV reference screens', () => {
     expect(signupPassword).toHaveValue('');
   });
 
-  it('shows the duplicate-account message on 409 and clears the password field', async () => {
-    const signup = vi.fn().mockRejectedValue(new FinanceReferenceAuthError('account_exists'));
+  it('shows the rate-limit message on 429, keeps the email, and clears the password field', async () => {
+    const signup = vi.fn().mockRejectedValue(new FinanceReferenceAuthError('rate_limited'));
     renderReference('signup', { signup });
 
     const signupForm = screen.getByTestId('finance-reference-signup');
@@ -475,10 +475,13 @@ describe('AuthEntryPage DEV reference screens', () => {
 
     await waitFor(() =>
       expect(screen.getByTestId('finance-reference-signup-message')).toHaveTextContent(
-        ko.auth.entry.signupExists,
+        ko.auth.entry.signupRateLimited,
       ),
     );
     expect(screen.getByTestId('finance-reference-signup-message')).toHaveAttribute('role', 'alert');
+    expect(within(signupForm).getByLabelText(ko.auth.entry.signupEmail)).toHaveValue(
+      'dup@example.test',
+    );
     expect(signupPassword).toHaveValue('');
   });
 

@@ -107,7 +107,8 @@ describe('FinanceReferenceSignupPort', () => {
 
   it.each([
     [400, 'invalid_request'],
-    [409, 'account_exists'],
+    [409, 'invalid_response'],
+    [429, 'rate_limited'],
     [404, 'unavailable'],
     [503, 'unavailable'],
     [500, 'unavailable'],

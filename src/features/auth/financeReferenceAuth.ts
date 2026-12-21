@@ -28,7 +28,7 @@ export type FinanceReferenceAuthErrorCode =
   | 'stale_attempt'
   | 'external_request'
   | 'unauthenticated'
-  | 'account_exists';
+  | 'rate_limited';
 
 export class FinanceReferenceAuthError extends Error {
   constructor(readonly code: FinanceReferenceAuthErrorCode) {
