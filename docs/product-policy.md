@@ -86,6 +86,33 @@ Product 정책에 화면 모드 규칙은 없다(무언급). 구현 guard는 다
 검토 결과(`/app/ask`)의 AI 답변은 단정형("~입니다")이 아니라 **확인형**("~확인하세요")
 톤을 유지한다.
 
+## 디자인 판단 참조
+
+디자인 판단의 출처와 빈칸을 모은 안내다. 값과 정책을 새로 정하지 않는다. 신규 기능과 제품 코드 반영 승인이 아니다.
+
+| 항목                     | 정본                                                                                                                           | 비고                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| 목적·사용자·업무 맥락    | `finance-harness-docs`의 `05-product-legal-ops/finance-product-marketing-context.md` §2~§8                                     | 위치만 안내한다                       |
+| 브랜드색·밀도 토큰       | `src/styles/globals.css`, design-system `docs/02-foundation.md` §2                                                             | 다시 고르지 않는다                    |
+| 정보 구조·주요 흐름      | 이 문서 "Primary IA", `docs/nav-map.md`                                                                                        | 메뉴 수를 바꾸려면 제품 결정이 먼저다 |
+| 배치·반응형              | 이 문서 "Adaptive Surface", `src/constants/layout.ts`                                                                          | 두 면은 승인된 두 곳뿐이다            |
+| 문구                     | `finance-harness-docs`의 `05-product-legal-ops/finance-disclaimer-and-copy-guide.md`, design-system `docs/rules/ux-writing.md` | 앞 문서의 "제안" 절은 확정이 아니다   |
+| 피할 표현                | 이 문서 "금지 UI"                                                                                                              | 거래 화면 같은 밀도도 만들지 않는다   |
+| 움직임                   | design-system `docs/rules/motion.md` §1.12 "업무 화면"                                                                         | 이 제품만의 추가 기준은 기록 없음     |
+| 제품이 정할 수 있는 범위 | design-system `docs/11-integration-architecture.md` §1.3                                                                       | 공통 규칙은 옮기지 않는다             |
+
+### 채택과 기각의 근거
+
+- 저널과 복기만 두 면을 쓰고 질문과 결과를 강제로 나누지 않는다. 기준은 "Adaptive Surface"다.
+- 위 말고 여러 배치를 같은 조건에서 비교해 고른 기록은 없다(기록 없음).
+
+### 결정 대기와 미검증
+
+- 제품 Owner가 정할 것: 제품 성격, 제목 세기·그림·색 면적, 공간 리듬, 매매 권유 밖의 피할 인상. 근거가 없어 기록 없음으로 둔다.
+- 제품 이름과 중심 방향을 바꾸는 제안은 승인 전이다. 지금 이름과 메뉴 2개를 기준으로 그린다.
+- 확인할 불일치: 기록 이름은 `finance-harness-docs`의 `service-policy/finance-ux-delta-auth-journal-handoff.md` §2대로 "학습 노트"이고 화면도 같다. 같은 저장소의 문구 가이드에는 옛 표기 "공부 노트로 저장"이 남아 있다.
+- 사용자 시험, 화면 낭독기, 실제 기기 확인은 하지 않았다(NOT_RUN).
+
 ## Capacitor / 배포 정책
 
 - 공식 reverse-domain `appId`가 확정되기 전까지 `ios/`, `android/` 네이티브

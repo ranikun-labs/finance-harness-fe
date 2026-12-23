@@ -11,6 +11,8 @@ route/navigation/accessibility/protected-contract 구현 guard만 소유하며 P
 계약을 재정의하지 않는다. 작업 시작 전에 해당 canonical 문서와 이 FE-local guard를
 함께 읽고 준수한다. 정책 전문을 복사하지 않는다.
 
+화면이나 디자인 작업 전에 `docs/product-policy.md`의 "디자인 판단 참조"에서 정본 위치와 미정 항목을 확인한다.
+
 ## 라우팅 / 네비게이션
 
 - 라우트 정의의 유일한 소스는 `src/constants/routes.ts`이다. 경로 문자열을
