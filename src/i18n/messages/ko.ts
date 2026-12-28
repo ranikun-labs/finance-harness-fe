@@ -150,7 +150,7 @@ export const ko: Messages = {
       question: {
         label: '내가 한 질문',
         exampleNotice: '현재 검토 결과는 입력한 질문에 대한 실제 분석이 아닌 화면 흐름 예시입니다.',
-        placeholder: '예) 보유 중인 반도체 ETF를 지금 추가 매수해도 될까?',
+        placeholder: '예) 보유 중인 반도체 ETF를 추가 매수 전에 무엇을 확인해야 할까?',
         helper: '입력한 질문은 예시 결과 상단에 표시돼요.',
         submit: '예시 검토 시작',
         required: '검토할 내용을 입력해 주세요.',
@@ -158,7 +158,7 @@ export const ko: Messages = {
       examples: {
         heading: '이런 질문으로 시작해 보세요',
         items: {
-          etf: '보유 중인 반도체 ETF를 지금 추가 매수해도 될까?',
+          etf: '추가 매수 전에 무엇을 확인해야 할까?',
           earnings: '이번 분기 실적 전망에서 먼저 확인할 것은 무엇일까?',
           loss: '손실 중인 종목을 계속 보유할 때 어떤 근거를 확인해야 할까?',
         },
