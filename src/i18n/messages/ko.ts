@@ -150,7 +150,7 @@ export const ko: Messages = {
       question: {
         label: '내가 한 질문',
         exampleNotice: '현재 검토 결과는 입력한 질문에 대한 실제 분석이 아닌 화면 흐름 예시입니다.',
-        placeholder: '예) 보유 중인 반도체 ETF를 추가 매수 전에 무엇을 확인해야 할까?',
+        placeholder: '예) 보유 중인 반도체 ETF를 추가 매수하기 전에 무엇을 확인해야 할까?',
         helper: '입력한 질문은 예시 결과 상단에 표시돼요.',
         submit: '예시 검토 시작',
         required: '검토할 내용을 입력해 주세요.',
