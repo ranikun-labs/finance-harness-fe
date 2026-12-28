@@ -155,7 +155,7 @@ export const en: Messages = {
         label: 'My question',
         exampleNotice:
           'Review results are examples of the screen flow, not analysis of your question.',
-        placeholder: 'e.g. Should I add to my semiconductor ETF position now?',
+        placeholder: 'e.g. What should I check before buying more of my semiconductor ETF?',
         helper: 'Your question appears at the top of the example result.',
         submit: 'Start example review',
         required: 'Enter something to review.',
@@ -163,7 +163,7 @@ export const en: Messages = {
       examples: {
         heading: 'Try a question like this',
         items: {
-          etf: 'Should I add to my semiconductor ETF position now?',
+          etf: 'What should I check before buying more?',
           earnings: 'What should I check first in this quarter’s earnings outlook?',
           loss: 'What evidence should I check before holding a losing position?',
         },
